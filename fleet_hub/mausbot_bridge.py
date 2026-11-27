@@ -306,7 +306,48 @@ def rebalance_openmausbot_models(
     return True, f"{prefix} {len(changes)} 个 Bot：{summary}", changes
 
 
-def render_team_yaml() -> Path:
+def _select_team_model(cli: Path, url: str, secrets: RuntimeSecrets, env: dict[str, str]) -> str:
+    """Pick an Antigravity model actually exposed by this OpenMausBot runtime."""
+    fallback = (
+        os.environ.get("FLEET_MAUSBOT_MODEL", "").strip()
+        or secrets.mausbot_model.strip()
+        or secrets.routing_triage_model.strip()
+        or "antigravity/gemini-4-hydrogen"
+    )
+    try:
+        proc = subprocess.run(
+            wrap_cmd([str(cli), "models", "--json", "--url", url]),
+            capture_output=True,
+            text=True,
+            timeout=8,
+            env=env,
+            check=False,
+        )
+        if proc.returncode == 0:
+            payload = json.loads(proc.stdout)
+            instances = payload.get("instances", [])
+            antigravity = next(
+                (item for item in instances if item.get("instanceId") == "antigravity"),
+                {},
+            )
+            models = antigravity.get("models", {})
+            available = [
+                option.get("id")
+                for option in models.get("options", [])
+                if isinstance(option.get("id"), str)
+            ]
+            if available:
+                preferred = [fallback.removeprefix("antigravity/"), "gemini-4-hydrogen"]
+                for model in preferred:
+                    if model in available:
+                        return f"antigravity/{model}"
+                return f"antigravity/{models.get('default') or available[0]}"
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):
+        pass
+    return fallback
+
+
+def render_team_yaml(model: str = "antigravity/gemini-4-hydrogen") -> Path:
     """Render portable team.template.yaml with resolved local paths into state/."""
     team_root = HUB_ROOT / "teams" / "ultra-solo-studio"
     if not (team_root / "team.template.yaml").is_file():
@@ -327,6 +368,7 @@ def render_team_yaml() -> Path:
         .replace("{{PROJECTS_ROOT}}", str(PROJECTS_ROOT))
         .replace("{{SKILL_PATH}}", str(skill_path))
         .replace("{{WEB_SKILL_PATH}}", str(web_skill_path))
+        .replace("{{MAUSBOT_MODEL}}", model)
     )
     out_path = STATE_DIR / "ultra-solo-studio.rendered.yaml"
     out_path.write_text(rendered, encoding="utf-8")
@@ -340,14 +382,17 @@ def apply_ultra_team(secrets: RuntimeSecrets) -> tuple[bool, str]:
         return False, "未找到 `openmausbot` CLI，请运行 `./scripts/bootstrap.sh --with-wheels --with-mausbot` 或 `npm install -g openmausbot`"
 
     url = secrets.openmausbot_url.rstrip("/")
-    rendered_path = render_team_yaml()
+    env = _no_proxy_env()
+    model = _select_team_model(cli, url, secrets, env)
+    rendered_path = render_team_yaml(model)
     try:
         proc = subprocess.run(
             wrap_cmd([str(cli), "team", "apply", str(rendered_path), "--prune", "--url", url]),
             capture_output=True,
             text=True,
             timeout=30,
-            env=_no_proxy_env(),
+            env=env,
+            check=False,
         )
     except (subprocess.SubprocessError, OSError) as exc:
         return False, f"注入 Ultra 部门包失败: {exc}"

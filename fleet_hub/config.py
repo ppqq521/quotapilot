@@ -165,6 +165,7 @@ class RuntimeSecrets:
     subscription_monthly_usd: float = 19.99
     coding_model: str = ""
     routing_triage_model: str = ""
+    mausbot_model: str = ""
     auto_calibrate_quotas: bool = True
     t3code_url: str = "http://127.0.0.1:3773"
     openmausbot_url: str = "http://127.0.0.1:8799"
@@ -283,6 +284,7 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         subscription_monthly_usd=_float("FLEET_SUBSCRIPTION_MONTHLY_USD", defaults["subscription_monthly_usd"]),
         coding_model=_get("FLEET_CODING_MODEL"),
         routing_triage_model=_get("FLEET_ROUTING_TRIAGE_MODEL"),
+        mausbot_model=_get("FLEET_MAUSBOT_MODEL"),
         auto_calibrate_quotas=_bool("FLEET_AUTO_CALIBRATE", True),
         t3code_url=_get("T3CODE_URL", "http://127.0.0.1:3773") or "http://127.0.0.1:3773",
         openmausbot_url=_get("OPENMAUSBOT_URL", "http://127.0.0.1:8799") or "http://127.0.0.1:8799",

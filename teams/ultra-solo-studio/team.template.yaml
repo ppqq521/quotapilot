@@ -1,8 +1,8 @@
 # OpenMausBot Optional Sentinel Team Template (`openmausbot team apply --prune`)
 # T3 Code (:3773) already handles heavy coding, Mac control, Diffs, and tool approvals.
 # Keep OpenMausBot lean (2 optional bots, 1 command room) strictly for unattended routines & BYO VPS.
-# Placeholders `{{WORKSPACE_ROOT}}`, `{{PROJECTS_ROOT}}`, `{{SKILL_PATH}}`, and
-# `{{WEB_SKILL_PATH}}` are resolved automatically by `ultra maus apply-team`.
+# Placeholders `{{WORKSPACE_ROOT}}`, `{{PROJECTS_ROOT}}`, `{{SKILL_PATH}}`, `{{WEB_SKILL_PATH}}`,
+# and `{{MAUSBOT_MODEL}}` are resolved automatically by `ultra maus apply-team`.
 version: 1
 
 defaults:
@@ -18,7 +18,7 @@ teams:
       - `T3 Code` (:3773) is the owner's primary coding, diff-review, and approval cockpit on mobile and desktop.
       - Stay quiet and zero-waste here: handle scheduled inbox/quota sentinels (silent unless action is needed),
         long-running async web research (`gemini-web-research`), and optional 24/7 Self-hosted BYO Linux VPS tasks.
-      Always inspect live Antigravity quota first and prefer the configured routing model (`antigravity/gemini-4-hydrogen` by default)
+      Always inspect live Antigravity quota first and prefer the configured routing model (`{{MAUSBOT_MODEL}}` by default)
       rather than assuming Ultra-only pools or spending Paid GCP Credits
       unless the owner explicitly chooses otherwise, and pause for inline approval before external actions.
 
@@ -28,7 +28,7 @@ bots:
     title: Lightweight Quota & Inbox Sentinel
     description: Watches live subscription pools & project inboxes quietly; dispatches background research only when asked.
     chief: true
-    model: antigravity/gemini-4-hydrogen
+    model: {{MAUSBOT_MODEL}}
     approval: full
     computer: local
     cwd: {{WORKSPACE_ROOT}}
@@ -51,7 +51,7 @@ bots:
     team: Ultra Solo Studio
     title: 24/7 Cloud VPS & Web Research Operator
     description: Pairs with a GCP-funded Self-hosted BYO Linux VPS or Chrome AX Deep Research without crowding your phone.
-    model: antigravity/gemini-4-hydrogen
+    model: {{MAUSBOT_MODEL}}
     approval: ask
     computer: browser
     cwd: {{WORKSPACE_ROOT}}

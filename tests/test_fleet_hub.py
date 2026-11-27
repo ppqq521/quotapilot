@@ -10,14 +10,15 @@ import sys
 import tempfile
 import threading
 import time
+import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 from unittest import mock
-import unittest
 
 HUB_ROOT = Path(__file__).resolve().parent.parent
 if str(HUB_ROOT) not in sys.path:
@@ -37,12 +38,18 @@ from fleet_hub.cockpit_ui import render_cockpit_page
 from fleet_hub.config import RuntimeSecrets, mask_email, save_settings_patch
 from fleet_hub.db import FleetDB
 from fleet_hub.gcp_credits_probe import parse_gcp_credits_table
-from fleet_hub.mausbot_bridge import probe_openmausbot, rebalance_openmausbot_models, render_team_yaml
+from fleet_hub.mausbot_bridge import (
+    _select_team_model,
+    probe_openmausbot,
+    rebalance_openmausbot_models,
+    render_team_yaml,
+)
 from fleet_hub.sanitizer import parse_inbox_sections, verify_task_assets
 from fleet_hub.telemetry import (
     _probe_ai_studio,
     _probe_flow_genie,
     _probe_paid_api,
+    _playwright_python,
     collect_cockpit_snapshot,
     invalidate_telemetry_cache,
 )
@@ -341,6 +348,15 @@ class TestFleetHub(unittest.TestCase):
         bridges = collect_bridge_statuses(sec, force=True)
         self.assertEqual({b["id"] for b in bridges}, {"t3code", "openmausbot", "agy_lens", "agent_desktop", "apprise"})
 
+    def test_playwright_runtime_prefers_current_environment(self) -> None:
+        current = Path("/current/python")
+        with (
+            mock.patch.dict(sys.modules, {"playwright": mock.Mock()}),
+            mock.patch("sys.executable", str(current)),
+            mock.patch("fleet_hub.telemetry.GFLOW_PYTHON_CANDIDATE", Path("/gflow/python")),
+        ):
+            self.assertEqual(_playwright_python(), current)
+
     def test_openmausbot_team_render_and_sync_endpoint(self) -> None:
         rendered = render_team_yaml()
         self.assertTrue(rendered.exists())
@@ -349,6 +365,7 @@ class TestFleetHub(unittest.TestCase):
         self.assertNotIn("{{PROJECTS_ROOT}}", text)
         self.assertNotIn("{{SKILL_PATH}}", text)
         self.assertNotIn("{{WEB_SKILL_PATH}}", text)
+        self.assertNotIn("{{MAUSBOT_MODEL}}", text)
         self.assertIn("Ultra Chief", text)
         self.assertIn("VPS Cloud Scout", text)
         self.assertIn("prune: true", text)
@@ -356,6 +373,47 @@ class TestFleetHub(unittest.TestCase):
         # Lean 2-bot optional pack (each has 2 skills + explicit Antigravity 5h model)
         self.assertEqual(text.count("model: antigravity/"), 2)
         self.assertEqual(text.count("- file: "), 4)
+        self.assertIn("model: antigravity/gemini-4-hydrogen", text)
+
+        custom = render_team_yaml("antigravity/gemini-3.8-flash").read_text(encoding="utf-8")
+        self.assertEqual(custom.count("model: antigravity/gemini-3.8-flash"), 2)
+        self.assertNotIn("gemini-4-hydrogen", custom)
+
+    def test_openmausbot_team_model_falls_back_to_runtime_catalog(self) -> None:
+        payload = {
+            "instances": [
+                {
+                    "instanceId": "antigravity",
+                    "snapshot": {"state": "available"},
+                    "models": {
+                        "default": "gemini-3.8-flash",
+                        "options": [{"id": "gemini-3.8-flash"}],
+                    },
+                }
+            ]
+        }
+        with mock.patch(
+            "fleet_hub.mausbot_bridge.subprocess.run",
+            return_value=mock.Mock(returncode=0, stdout=json.dumps(payload)),
+        ):
+            selected = _select_team_model(
+                Path("/usr/local/bin/openmausbot"),
+                "http://127.0.0.1:8799",
+                RuntimeSecrets(routing_triage_model="antigravity/gemini-4-hydrogen"),
+                {},
+            )
+        self.assertEqual(selected, "antigravity/gemini-3.8-flash")
+        with mock.patch(
+            "fleet_hub.mausbot_bridge.subprocess.run",
+            return_value=mock.Mock(returncode=0, stdout=json.dumps(payload)),
+        ):
+            overridden = _select_team_model(
+                Path("/usr/local/bin/openmausbot"),
+                "http://127.0.0.1:8799",
+                RuntimeSecrets(mausbot_model="antigravity/gemini-3.8-flash"),
+                {},
+            )
+        self.assertEqual(overridden, "antigravity/gemini-3.8-flash")
 
         sec = RuntimeSecrets(openmausbot_url="http://127.0.0.1:65531", vps_ssh_alias="my-gcp-vps")
         with mock.patch("fleet_hub.mausbot_bridge.resolve_tool_bin", return_value=Path("/usr/local/bin/openmausbot")), mock.patch(
@@ -575,7 +633,7 @@ class TestFleetHub(unittest.TestCase):
         for path in HUB_ROOT.rglob("*"):
             if path.is_dir():
                 continue
-            if any(part in (".git", "state", "logs", "__pycache__") for part in path.parts):
+            if any(part in (".git", ".venv", "state", "logs", "__pycache__") for part in path.parts):
                 continue
             if path.suffix not in allowed_exts:
                 continue

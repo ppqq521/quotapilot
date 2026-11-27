@@ -114,7 +114,9 @@ def parse_gcp_credits_table(
     used_total = max(0.0, round(original_total - remaining_total, 2))
 
     # Find earliest-expiring grant that still has balance
-    expiring = [g for g in grants if g["remaining"] > 0 and isinstance(g["days_left"], int)]
+    expiring = [
+        g for g in grants if g["remaining"] > 0 and isinstance(g["days_left"], int)
+    ]
     earliest_grant = min(expiring, key=lambda g: g["days_left"]) if expiring else None
 
     return {
@@ -125,16 +127,19 @@ def parse_gcp_credits_table(
         "used_total": used_total,
         "active_grants_count": len(grants),
         "earliest_grant": earliest_grant,
-        "grants": sorted(grants, key=lambda g: (g["end_date"] or "9999-12-31", g["remaining"])),
-        "fetched_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "grants": sorted(
+            grants, key=lambda g: (g["end_date"] or "9999-12-31", g["remaining"])
+        ),
+        "fetched_at": datetime.now(timezone.utc)
+        .astimezone()
+        .isoformat(timespec="seconds"),
     }
 
 
 def _resolve_profile_dir() -> tuple[Path, str]:
-    """Locate usable Chrome/Playwright Google session profile across macOS/Linux."""
+    """Locate a reusable Google browser profile, preferring the existing gflow session."""
     dedicated = Path.home() / ".config" / "pro-maximizer" / "gcp-profile"
-    if (dedicated / "Default").exists() or (dedicated / "Cookies").exists():
-        return dedicated, "chromium"
+    sys_name = platform.system()
 
     try:
         from gflow_cli import profile_store
@@ -145,13 +150,22 @@ def _resolve_profile_dir() -> tuple[Path, str]:
         pname = profile_store.resolve_profile(None)
         pdir = settings.profile_subdir(pname)
         if pdir.exists():
-            return pdir, channel_for_profile(pdir)
+            # gflow may pin an old Playwright revision; system Chrome is stable on macOS.
+            return pdir, "chrome" if sys_name == "Darwin" else channel_for_profile(pdir)
     except Exception:
         pass
 
-    sys_name = platform.system()
+    if (dedicated / "Default").exists() or (dedicated / "Cookies").exists():
+        return dedicated, "chrome" if sys_name == "Darwin" else "chromium"
+
     candidates = (
-        [Path.home() / "Library" / "Application Support" / "gflow-cli" / "profile_default"]
+        [
+            Path.home()
+            / "Library"
+            / "Application Support"
+            / "gflow-cli"
+            / "profile_default"
+        ]
         if sys_name == "Darwin"
         else [
             Path.home() / ".config" / "gflow-cli" / "profile_default",
@@ -185,17 +199,23 @@ def _proxy_kwargs() -> dict[str, Any]:
         or os.environ.get("http_proxy")
         or ""
     ).strip()
-    if proxy and (proxy.startswith("http://") or proxy.startswith("https://") or proxy.startswith("socks5://")):
+    if proxy and (
+        proxy.startswith("http://")
+        or proxy.startswith("https://")
+        or proxy.startswith("socks5://")
+    ):
         return {"proxy": {"server": proxy}}
     return {}
 
 
 async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
+    from playwright.async_api import Error as PlaywrightError
     from playwright.async_api import async_playwright
 
     profile_dir, channel = _resolve_profile_dir()
-    if login_mode:
-        profile_dir = Path.home() / ".config" / "pro-maximizer" / "gcp-profile"
+    if login_mode and platform.system() == "Darwin":
+        # Reuse the existing Google session while avoiding gflow's pinned browser revision.
+        channel = "chrome"
     profile_dir.mkdir(parents=True, exist_ok=True)
 
     account_id = os.environ.get("GCP_BILLING_ACCOUNT_ID", "").strip()
@@ -208,7 +228,10 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
     launch_kwargs: dict[str, Any] = {
         "user_data_dir": str(profile_dir),
         "headless": not login_mode,
-        "args": ["--password-store=basic", "--disable-blink-features=AutomationControlled"],
+        "args": [
+            "--password-store=basic",
+            "--disable-blink-features=AutomationControlled",
+        ],
         **_proxy_kwargs(),
     }
     if channel and channel != "chromium":
@@ -224,7 +247,9 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
 
             try:
                 page = await ctx.new_page()
-                await page.goto(target_url, wait_until="domcontentloaded", timeout=30000)
+                await page.goto(
+                    target_url, wait_until="domcontentloaded", timeout=30000
+                )
 
                 deadline = time.monotonic() + (180.0 if login_mode else 14.0)
                 headers: list[str] = []
@@ -232,14 +257,17 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
 
                 while time.monotonic() < deadline:
                     cur_url = page.url.lower()
-                    if not login_mode and ("accounts.google.com" in cur_url or "signin" in cur_url):
+                    if not login_mode and (
+                        "accounts.google.com" in cur_url or "signin" in cur_url
+                    ):
                         return {
                             "status": "needs_login",
                             "reason": "Google Cloud Console sign-in required; run `ultra gcp-login` once.",
                         }
 
-                    table_data = await page.evaluate(
-                        """() => {
+                    try:
+                        table_data = await page.evaluate(
+                            """() => {
                             const headers = Array.from(document.querySelectorAll('th, [role="columnheader"]'))
                               .map(el => (el.innerText || '').trim());
                             const rows = Array.from(document.querySelectorAll('tbody tr, [role="row"]'))
@@ -248,10 +276,22 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
                               .filter(r => r.length >= 4);
                             return { headers, rows };
                         }"""
-                    )
+                        )
+                    except PlaywrightError as exc:
+                        if (
+                            "execution context was destroyed" in str(exc).lower()
+                            or "navigation" in str(exc).lower()
+                        ):
+                            await page.wait_for_timeout(500)
+                            continue
+                        raise
                     headers = table_data.get("headers") or []
                     rows = table_data.get("rows") or []
-                    if headers and any("$" in cell or "available" in cell.lower() for r in rows for cell in r):
+                    if headers and any(
+                        "$" in cell or "available" in cell.lower()
+                        for r in rows
+                        for cell in r
+                    ):
                         break
                     await page.wait_for_timeout(500)
 
@@ -267,7 +307,11 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Headless GCP Billing Credits Probe")
-    parser.add_argument("--login", action="store_true", help="Open headed browser once to authenticate GCP profile")
+    parser.add_argument(
+        "--login",
+        action="store_true",
+        help="Open headed browser once to authenticate GCP profile",
+    )
     args = parser.parse_args()
     try:
         res = asyncio.run(_run_probe(login_mode=args.login))

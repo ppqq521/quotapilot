@@ -307,6 +307,13 @@ def _resolve_gdrive_quota_cmd() -> tuple[list[str], dict[str, str]] | None:
 
 
 def _playwright_python() -> Path | None:
+    try:
+        import playwright  # noqa: F401
+        import sys
+
+        return Path(sys.executable)
+    except ImportError:
+        pass
     if GFLOW_PYTHON_CANDIDATE.exists():
         return GFLOW_PYTHON_CANDIDATE
     gflow = resolve_tool_bin("gflow") or resolve_tool_bin("gflow-cli")
@@ -314,13 +321,7 @@ def _playwright_python() -> Path | None:
         cand = gflow.resolve().parent / "python"
         if cand.exists():
             return cand
-    try:
-        import playwright  # noqa: F401
-        import sys
-
-        return Path(sys.executable)
-    except ImportError:
-        return None
+    return None
 
 
 def sync_gcp_credits_live(db: FleetDB, login_mode: bool = False) -> tuple[bool, str, dict[str, Any] | None]:
