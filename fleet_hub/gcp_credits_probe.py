@@ -167,12 +167,13 @@ def _resolve_profile_dir() -> tuple[Path, str]:
 
 @contextlib.contextmanager
 def _optional_lease(profile_dir: Path):
-    try:
-        from gflow_cli.profile_lease import ProfileLease
+    with contextlib.ExitStack() as stack:
+        try:
+            from gflow_cli.profile_lease import ProfileLease
 
-        with ProfileLease(profile_dir):
-            yield
-    except Exception:
+            stack.enter_context(ProfileLease(profile_dir))
+        except Exception:
+            pass
         yield
 
 

@@ -38,7 +38,10 @@ TTL_SEC = 180.0
 
 GFLOW_WIRE_PROBE = HUB_ROOT / "fleet_hub" / "gflow_wire_probe.py"
 GCP_CREDITS_PROBE = HUB_ROOT / "fleet_hub" / "gcp_credits_probe.py"
-GFLOW_PYTHON_CANDIDATE = Path.home() / ".local" / "share" / "uv" / "tools" / "gflow-cli" / "bin" / "python"
+if os.name == "nt":
+    GFLOW_PYTHON_CANDIDATE = Path(os.environ.get("UV_TOOL_DIR", str(Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "uv" / "tools"))) / "gflow-cli" / "Scripts" / "python.exe"
+else:
+    GFLOW_PYTHON_CANDIDATE = Path.home() / ".local" / "share" / "uv" / "tools" / "gflow-cli" / "bin" / "python"
 
 COLAB_BAL_RE = re.compile(r"Current balance:\s*([0-9]+(?:\.[0-9]+)?)\s*compute units", re.IGNORECASE)
 COLAB_RATE_RE = re.compile(r"Usage rate:\s*([0-9]+(?:\.[0-9]+)?)\s*/hr", re.IGNORECASE)

@@ -83,9 +83,13 @@ PLAN_DEFAULTS: dict[str, dict[str, float]] = {
         "storage_tb": 30.0,
     },
 }
+if os.name == "nt":
+    _default_playwright_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "ms-playwright"
+else:
+    _default_playwright_dir = WORKSPACE_ROOT / "tools" / "playwright-browsers"
 PLAYWRIGHT_BROWSERS_DIR = os.environ.get(
     "PLAYWRIGHT_BROWSERS_PATH",
-    str(WORKSPACE_ROOT / "tools" / "playwright-browsers"),
+    str(_default_playwright_dir),
 )
 
 
