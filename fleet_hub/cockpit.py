@@ -19,12 +19,15 @@ from .telemetry import collect_cockpit_snapshot, invalidate_telemetry_cache, syn
 from .worktree import approve_task, request_revision, resolve_repo_map
 
 NUMERIC_SETTINGS = (
+    "FLEET_SUBSCRIPTION_MONTHLY_USD",
     "PAID_API_MONTHLY_USD",
     "PAID_API_EXTERNAL_USED_USD",
     "FLOW_MONTHLY_CREDITS",
     "COLAB_MONTHLY_CU",
 )
 TEXT_SETTINGS = (
+    "FLEET_CODING_MODEL",
+    "FLEET_ROUTING_TRIAGE_MODEL",
     "GEMINI_TRIAGE_MODEL",
     "T3CODE_URL",
     "OPENMAUSBOT_URL",
@@ -413,7 +416,7 @@ class CockpitServer:
         self.db.sync_pool_budget("flow_credits", updated.flow_monthly_credits)
         invalidate_telemetry_cache()
         collect_cockpit_snapshot(self.db, self.ai_hub, force=True)
-        return True, f"配置已保存并热生效（本月 API 赠金总额: ${updated.paid_api_monthly_usd:g}，外部已用校准: ${updated.paid_api_external_used_usd:g}）"
+        return True, f"配置已保存并热生效（{updated.plan_label} 月费: ${updated.subscription_monthly_usd:g}，本月 API 赠金总额: ${updated.paid_api_monthly_usd:g}，外部已用校准: ${updated.paid_api_external_used_usd:g}）"
 
     def render_html(
         self,

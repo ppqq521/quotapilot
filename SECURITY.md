@@ -2,11 +2,12 @@
 
 ## Local-Only Threat Model
 
-- The Web Cockpit binds strictly to loopback **`127.0.0.1`** and must never be exposed directly to `0.0.0.0` or the public internet. For mobile remote access, use **`T3 Code`** (`T3 Connect` / TLS / pairing authentication).
-- All state-mutating `POST` routes (`/api/approve`, `/api/revise`, `/api/refresh-telemetry`, `/api/settings`, `/api/notify-test`) enforce persistent CSRF token verification and same-origin `Origin` checks.
-- Credentials live strictly outside the repository in `~/.config/ultra-maximizer/secrets.env` (or `~/.config/fleet-hub/secrets.env`) with `0600` permissions. The Web UI never echoes stored secrets back into rendered HTML.
-- Headless browser cookies (`gflow_cookies.json`) are stored locally under `~/.config/fleet-hub/` with `0600` permissions and are ignored by Git.
+- The Web Cockpit binds strictly to loopback `127.0.0.1` and must never be exposed directly to `0.0.0.0` or the public internet. For mobile remote access, use `T3 Code` (`T3 Connect` / TLS / pairing authentication).
+- State-mutating `POST` routes enforce a persistent CSRF token and same-origin `Origin` checks.
+- Credentials live outside the repository in `~/.config/pro-maximizer/secrets.env` (legacy `ultra-maximizer` / `fleet-hub` paths are detected) with `0600` permissions.
+- Secret form fields, including notification URLs, are never echoed back into rendered HTML. Leave them blank to keep existing values.
+- Headless browser cookies (`gflow_cookies.json`) are stored under `~/.config/pro-maximizer/` with `0600` permissions and are ignored by Git.
 
 ## Reporting a Vulnerability
 
-Please do **not** open a public GitHub issue containing tokens, cookies, or personal logs. Redact sensitive strings (`ultra status --privacy`) and report security issues privately to the repository maintainer.
+Do not open a public issue containing tokens, cookies, or personal logs. Redact sensitive strings and report security issues privately to the repository maintainer.

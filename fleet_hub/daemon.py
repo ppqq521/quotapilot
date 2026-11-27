@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
-import resource
 import signal
 import threading
 import time
 from pathlib import Path
 from typing import Any
+
+try:
+    import resource
+except ImportError:  # Windows
+    resource = None  # type: ignore[assignment]
 
 from .approval_md import process_markdown_decisions, render_approval_center
 from .config import detect_ai_hub, load_secrets
@@ -164,6 +168,8 @@ def register_delivery(
 def run_daemon() -> None:
     """Run continuous 0-token watcher + localhost:7788 telemetry/governance cockpit."""
     try:
+        if resource is None:
+            raise ValueError("RLIMIT_NOFILE is unavailable on this platform")
         soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
         target = min(hard, 4096) if hard > 0 else 4096
         if soft < target:

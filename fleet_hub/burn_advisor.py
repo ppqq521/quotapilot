@@ -1,10 +1,12 @@
-"""Ultra Burn Advisor: actionable routing advice to maximize Google AI Ultra value before quota resets."""
+"""Plan-aware quota advisor and deterministic routing for Google AI subscriptions."""
 
 from __future__ import annotations
 
 import calendar
 from datetime import datetime
 from typing import Any
+
+from .config import RuntimeSecrets
 
 
 def _as_float(val: Any) -> float | None:
@@ -94,9 +96,12 @@ def build_burn_recommendations(
     cards: list[dict[str, Any]],
     lens_stats: dict[str, Any] | None = None,
     now: datetime | None = None,
+    secrets: RuntimeSecrets | None = None,
 ) -> list[dict[str, str]]:
     """Analyze live pool balances and emit concrete scheduling advice."""
     cur = now or datetime.now()
+    profile = secrets or RuntimeSecrets(plan="ultra20", subscription_monthly_usd=199.99)
+    plan_label = profile.plan_label
     last_day = calendar.monthrange(cur.year, cur.month)[1]
     days_left_inclusive = max(1, last_day - cur.day + 1)
     by_pool = {c.get("pool", ""): c for c in cards}
@@ -166,12 +171,12 @@ def build_burn_recommendations(
         advice.append(
             {
                 "severity": "opportunity",
-                "pool": "AI Ultra 双 5h + 周池",
-                "pool_en": "AI Ultra Dual 5h + Weekly",
+                "pool": f"AI {plan_label} 双 5h + 周池",
+                "pool_en": f"AI {plan_label} Dual 5h + Weekly",
                 "title": title_zh,
                 "title_en": title_en,
-                "action": "已解锁最高档双 5h + 1周滚动双池：在 T3 Code 里可并行跑 Gemini 4 Neon/Carbon 与 Claude Opus 5.5，兼顾每 5 小时刷新与每周上限。",
-                "action_en": "Both Gemini 4 and Claude 5.5 track 5h + 7d weekly rolling limits independently—run heavy parallel coding threads in T3 Code.",
+                "action": "当前账号同时具备 5h 与周滚动额度：可在 T3 Code 中并行使用 Gemini 与 Claude，兼顾高频刷新与周上限。",
+                "action_en": "This account exposes both 5h and weekly windows—run Gemini and Claude threads in parallel while respecting both limits.",
                 "command": "ultra wakeup",
             }
         )
@@ -266,8 +271,8 @@ def build_burn_recommendations(
                 "pool_en": "Google Cloud / Gemini Credits",
                 "title": "Developer Paid API 赠金池尚未同步",
                 "title_en": "GCP / Developer Paid API credits not synced yet",
-                "action": "点卡片上的「自动读取 GCP 赠金」自动汇总账单，或点 ⚙️ 手动设置总额（$10/$40/$50/$100）。",
-                "action_en": "Click Auto-Sync GCP Credits on the card or open Calibrate to set your monthly credit grant.",
+                "action": "点卡片上的「自动读取 GCP 赠金」自动汇总账单，或在 ⚙️ 中按账户实际赠金校准。",
+                "action_en": "Click Auto-Sync GCP Credits to aggregate billing, or calibrate the exact grant amount in Settings.",
                 "command": "ultra sync-gcp-credits",
             }
         )
@@ -300,16 +305,17 @@ def build_burn_recommendations(
             }
         )
 
-    if isinstance(lens_stats, dict) and float(lens_stats.get("d7_usd") or 0.0) > 0:
+    monthly_price = float(profile.subscription_monthly_usd or 0.0)
+    if isinstance(lens_stats, dict) and float(lens_stats.get("d7_usd") or 0.0) > 0 and monthly_price > 0:
         d7_usd = float(lens_stats["d7_usd"])
-        roi = d7_usd / 249.99
+        roi = d7_usd / monthly_price
         advice.append(
             {
                 "severity": "info",
                 "pool": "Agy-Lens 算力回本统计",
                 "pool_en": "Agy-Lens 7d ROI",
-                "title": f"近 7 天本地实测等效 API 消耗 ${d7_usd:.2f}（{int(lens_stats.get('d7_calls') or 0):,} 次调用，7 天即回本 Ultra 月费的 {roi:.2f}×）",
-                "title_en": f"7d API-equivalent value: ${d7_usd:.2f} ({int(lens_stats.get('d7_calls') or 0):,} calls · {roi:.2f}× of $249.99/mo Ultra)",
+                "title": f"近 7 天本地实测等效 API 消耗 ${d7_usd:.2f}（{int(lens_stats.get('d7_calls') or 0):,} 次调用，7 天即回本 {plan_label} 月费的 {roi:.2f}×）",
+                "title_en": f"7d API-equivalent value: ${d7_usd:.2f} ({int(lens_stats.get('d7_calls') or 0):,} calls · {roi:.2f}× of ${monthly_price:g}/mo {plan_label})",
                 "action": "终端执行 `agy-lens` 或在 Antigravity 右侧边栏打开 Agy Lens 查看各模型细粒度 tok/s 与上下文占比。",
                 "action_en": "Run `agy-lens` or open the Agy Lens sidebar for per-model tok/s and context breakdown.",
                 "command": "agy-lens",
@@ -323,9 +329,12 @@ def compute_routing_verdict(
     cards: list[dict[str, Any]],
     lens_stats: dict[str, Any] | None = None,
     now: datetime | None = None,
+    secrets: RuntimeSecrets | None = None,
 ) -> dict[str, Any]:
     """Produce a deterministic, zero-token routing verdict for OpenMausBot, T3 Code, and UI."""
     cur = now or datetime.now()
+    profile = secrets or RuntimeSecrets(plan="ultra20", subscription_monthly_usd=199.99)
+    plan_label = profile.plan_label
     last_day = calendar.monthrange(cur.year, cur.month)[1]
     days_left = max(1, last_day - cur.day + 1)
     by_pool = {c.get("pool", ""): c for c in cards}
@@ -369,13 +378,13 @@ def compute_routing_verdict(
             c5_zh = _fmt_dual_zh(c5_5h_val, c5_wk_val, c5_eff_val)
             gem_en = _fmt_dual_en(gem_5h_val, gem_wk_val, gem_eff_val)
             c5_en = _fmt_dual_en(c5_5h_val, c5_wk_val, c5_eff_val)
-            headline_zh = f"AI Ultra 双池充沛（Gemini {gem_zh} · Claude 5.5 {c5_zh}）"
-            headline_en = f"AI Ultra Dual Pools Ready (Gemini {gem_en} · Claude 5.5 {c5_en})"
+            headline_zh = f"AI {plan_label} 双池充沛（Gemini {gem_zh} · Claude 5.5 {c5_zh}）"
+            headline_en = f"AI {plan_label} Dual Pools Ready (Gemini {gem_en} · Claude 5.5 {c5_en})"
             reason_zh = "两个主池均同时享有每 5 小时与 1 周滚动限额：T3 Code 可自由并行使用 Claude Opus 5.5 与 Gemini 4 Neon/Carbon。"
             reason_en = "Both Gemini 4 and Claude 5.5 have healthy 5h + 7d weekly headroom—run heavy parallel threads in T3 Code."
         else:
-            headline_zh = f"AI Ultra 双 5h 滚动池全开（Gemini 4 {gem_eff_val:.0f}% · Claude 5.5 {c5_eff_val:.0f}%）"
-            headline_en = f"AI Ultra Dual 5h Rolling Active (Gemini 4 {gem_eff_val:.0f}% · Claude 5.5 {c5_eff_val:.0f}%)"
+            headline_zh = f"AI {plan_label} 双 5h 滚动池全开（Gemini 4 {gem_eff_val:.0f}% · Claude 5.5 {c5_eff_val:.0f}%）"
+            headline_en = f"AI {plan_label} Dual 5h Rolling Active (Gemini 4 {gem_eff_val:.0f}% · Claude 5.5 {c5_eff_val:.0f}%)"
             reason_zh = "两个主池均每 5 小时独立刷新：T3 Code 可自由并行使用 Claude Opus 5.5 与 Gemini 4 Neon/Carbon。"
             reason_en = "Both Gemini 4 and Claude 5.5 refresh every 5 hours independently—run heavy parallel threads in T3 Code."
     elif c5_eff_val is not None and c5_eff_val >= 40.0 and (gem_wk_val is None or gem_wk_val < 55.0):
@@ -391,7 +400,7 @@ def compute_routing_verdict(
     elif c5_wk_val is not None and c5_wk_val < 25.0 and gem_eff_val is not None and gem_eff_val >= 35.0:
         mode = "balanced"
         coding_model = "antigravity/gemini-4-neon"
-        triage_model = "antigravity/gemini-3.8-flash"
+        triage_model = "antigravity/gemini-4-hydrogen"
         gem_zh = _fmt_dual_zh(gem_5h_val, gem_wk_val, gem_eff_val)
         gem_en = _fmt_dual_en(gem_5h_val, gem_wk_val, gem_eff_val)
         headline_zh = f"保护 Claude 周池（仅剩 {c5_wk_val:.1f}%）· 主力切回 Gemini 4 ({gem_zh})"
@@ -409,23 +418,29 @@ def compute_routing_verdict(
         reason_en = "Use Claude 5.5 5h for coding/reviews; reserve Gemini 4 Weekly for deep long-context synthesis."
     elif gem_eff_val is not None and gem_eff_val < 20.0:
         mode = "conserve_weekly"
-        coding_model = "antigravity/gemini-3.8-flash"
-        triage_model = "antigravity/gemini-3.8-flash"
+        coding_model = "antigravity/gemini-4-hydrogen"
+        triage_model = "antigravity/gemini-4-hydrogen"
         headline_zh = f"主池警戒（Gemini 仅剩 {gem_eff_val:.1f}%）· 建议切 Codex / 外部池或等待 5h 重置"
         headline_en = f"Primary Pool Low ({gem_eff_val:.1f}%) · Prefer Codex / Paid Batch or Wait 5h Reset"
-        reason_zh = "Gemini 与 5h 池当前余量均偏低；轻量任务切 Flash，重度编码可路由至 Codex 或等待下一轮 5h 窗口。"
-        reason_en = "Both Antigravity buckets are constrained; route lightweight triage to Flash or heavy coding to Codex until the next 5h reset."
+        reason_zh = "Gemini 与 5h 池当前余量均偏低；轻量任务切 Gemini 4 Hydrogen，重度编码可路由至 Codex 或等待下一轮 5h 窗口。"
+        reason_en = "Both Antigravity buckets are constrained; route lightweight triage to Gemini 4 Hydrogen or heavy coding to Codex until the next 5h reset."
     else:
         mode = "balanced"
         coding_model = "antigravity/gemini-4-neon"
-        triage_model = "antigravity/gemini-3.8-flash"
+        triage_model = "antigravity/gemini-4-hydrogen"
         headline_zh = "使用 Gemini 4 主池（5h 池冷却中）"
         headline_en = "Use Gemini 4 Primary Pool (Claude 5h cooling)"
         reason_zh = "Claude 5h 滚动池当前余量较少，重度架构可暂用 Gemini 4 主池并留意重置倒计时。"
         reason_en = "Claude 5h rolling window is cooling; use Gemini 4 until the next 5h reset."
 
+    monthly_price = float(profile.subscription_monthly_usd or 0.0)
     d7_usd = float((lens_stats or {}).get("d7_usd") or 0.0)
-    roi_x = round(d7_usd / 249.99, 2) if d7_usd > 0 else 0.0
+    roi_x = round(d7_usd / monthly_price, 2) if d7_usd > 0 and monthly_price > 0 else 0.0
+
+    if profile.coding_model:
+        coding_model = profile.coding_model
+    if profile.routing_triage_model:
+        triage_model = profile.routing_triage_model
 
     return {
         "mode": mode,

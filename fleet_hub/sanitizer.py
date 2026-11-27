@@ -117,7 +117,7 @@ def verify_task_assets(project_ai_dir: Path, raw_markdown: str, debounce_sec: in
         if not candidate.exists():
             return False, f"missing_attachment:{rel}"
         age = now - candidate.stat().st_mtime
-        if age < debounce_sec:
+        if debounce_sec > 0 and age < debounce_sec:
             return False, f"sync_debounce:{rel} ({age:.1f}s < {debounce_sec}s)"
         if candidate.suffix.lower() == ".zip":
             try:

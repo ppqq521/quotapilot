@@ -1,4 +1,4 @@
-"""SQLite WAL state store for fleet-hub tasks, events, and 6-pool quota ledger."""
+"""SQLite WAL state store for fleet-hub tasks, events, and quota ledger."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ DEFAULT_POOLS: tuple[tuple[str, float, str], ...] = (
     ("paid_gemini_api", 0.0, "USD/mo"),
     ("ai_studio_daily", 100.0, "% daily"),
     ("gdrive_bus", 30720.0, "GB"),
-    ("colab_cu", 2000.0, "CU/mo"),
-    ("flow_credits", 25000.0, "pts/mo"),
+    ("colab_cu", 0.0, "CU/mo"),
+    ("flow_credits", 0.0, "pts/mo"),
 )
 
 

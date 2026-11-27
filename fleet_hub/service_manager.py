@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,14 @@ LEGACY_LAUNCHD_LABEL = f"com.{os.environ.get('USER') or Path.home().name}.fleet-
 SYSTEMD_UNIT_NAME = "ultra-maximizer.service"
 
 
+def _daemon_command() -> list[str]:
+    """Use the source launcher when present, otherwise the installed package module."""
+    source_cli = HUB_ROOT / "bin" / "fleet"
+    if source_cli.is_file():
+        return [sys.executable, str(source_cli), "daemon"]
+    return [sys.executable, "-m", "fleet_hub.cli", "daemon"]
+
+
 def init_workspace() -> list[str]:
     """Initialize config secrets.env, workspace directories, and starter AI-Projects registry."""
     notes: list[str] = []
@@ -35,7 +44,9 @@ def init_workspace() -> list[str]:
     SECRETS_ENV_PATH.parent.mkdir(parents=True, exist_ok=True)
     if not SECRETS_ENV_PATH.exists():
         example = HUB_ROOT / ".env.example"
-        content = example.read_text(encoding="utf-8") if example.exists() else "FLEET_PORT=7788\n"
+        if not example.exists():
+            example = Path(__file__).resolve().parent / "data" / "env.example"
+        content = example.read_text(encoding="utf-8") if example.exists() else "FLEET_PORT=7788\nFLEET_PLAN=pro\n"
         SECRETS_ENV_PATH.write_text(content, encoding="utf-8")
         os.chmod(SECRETS_ENV_PATH, 0o600)
         notes.append(f"Created config file: {SECRETS_ENV_PATH} (chmod 600)")
@@ -94,12 +105,12 @@ def _macos_service_action(action: str) -> tuple[bool, str]:
 
     # install
     secrets = load_secrets()
-    fleet_cli = str(HUB_ROOT / "bin" / "fleet")
     wrapper = resolve_tool_bin("dev-external")
+    daemon_cmd = _daemon_command()
     prog_args = (
-        ["/bin/bash", str(wrapper), sys.executable, fleet_cli, "daemon"]
+        ["/bin/bash", str(wrapper), *daemon_cmd]
         if wrapper
-        else [sys.executable, fleet_cli, "daemon"]
+        else daemon_cmd
     )
     path_env = os.environ.get("PATH", f"{Path.home() / '.local' / 'bin'}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin")
     proxy_lines = ""
@@ -160,14 +171,13 @@ def _linux_service_action(action: str) -> tuple[bool, str]:
         return True, f"Uninstalled {SYSTEMD_UNIT_NAME}"
 
     unit_dir.mkdir(parents=True, exist_ok=True)
-    fleet_cli = str(HUB_ROOT / "bin" / "fleet")
     unit_body = f"""[Unit]
-Description=Google AI Ultra Maximizer (Fleet-Hub Daemon)
+Description=Google AI Pro Maximizer (Fleet-Hub Daemon)
 After=network-online.target
 
 [Service]
 Type=simple
-ExecStart={sys.executable} {fleet_cli} daemon
+ExecStart={shlex.join(_daemon_command())}
 Restart=on-failure
 RestartSec=3
 

@@ -1,40 +1,43 @@
 ---
 name: ultra-quota-advisor
-description: Query Google AI Ultra Maximizer (`ultra status --json`) before picking models, dispatching worktrees, triggering `gflow-cli`, or offloading jobs to `colab run --gpu L4`, so every independent quota pool is maximized without waste or surprise spend.
+description: Query Google AI Pro Maximizer (`pro status --json`) before picking models, dispatching worktrees, triggering `gflow-cli`, or offloading jobs to `colab run --gpu L4`, so available quota is used without surprise spend.
 ---
 
-# Ultra Quota Advisor (`ultra` + `OpenMausBot` + `T3 Code`)
+# Pro Quota Advisor (`pro` + `OpenMausBot` + `T3 Code`)
 
-You operate inside a **Google AI Ultra Maximizer (`Fleet-Hub`)** workspace where a single Google AI Ultra (or Pro) subscription spans **7 independent compute pools**. Before choosing a model, spawning heavy jobs, or approving cloud spend, always inspect live headroom first.
+You operate inside a **Google AI Pro Maximizer (`Fleet-Hub`)** workspace. The account may expose different models and quota windows from Ultra, so never assume a pool exists. Read live telemetry and the pre-computed `routing` verdict first.
 
-## 1. Check Live Pool Balances First (Zero Friction, Works in Any Surface)
+## 1. Check Live State
 
-Always read live telemetry and the pre-computed `routing` verdict over loopback HTTP first—this works regardless of whether `Works on` is set to `Auto`, `Browser`, `Off`, `Cloud`, or `This computer`, without needing host-computer permission:
 ```bash
 curl -fsS --noproxy '*' http://127.0.0.1:7788/api/state
 ```
-(Optional CLI fallback when running in a local shell: `ultra status --json`, or rebalance idle OpenMausBot bots automatically via `ultra rebalance`.) Never guess percentages—read `routing`, `pools`, and `advisor` directly from JSON output.
 
-## 2. Routing Rules Across the 7 Independent Pools
+Local fallback:
 
-1. **Antigravity · Claude Opus / Sonnet 5.5 + GPT-OSS 120B (`agy_claude_5h`, 5h + 7d Weekly Rolling)**
-   - Exposes `pct_5h`, `pct_weekly`, and `windows` (`5h` + `weekly` rolling limits) in `/api/state`, resetting independently of Gemini quotas.
-   - Whenever `agy_claude_5h.pct_5h >= 40%` and `agy_claude_5h.pct_weekly >= 25%` (especially if `agy_gemini_weekly.pct_weekly < 55%`), route coding, code reviews, architecture specs, and Chief-of-Staff orchestration to **Claude Opus / Sonnet 5.5**.
-   - Run `ultra wakeup` in the morning if the 5h window is idle (`100%`) and weekly headroom is healthy so multiple reset cycles are captured per day, or run `ultra rebalance` to switch all idle Antigravity bots onto the recommended pool.
-2. **Antigravity · Gemini 4 Pool (`agy_gemini_weekly`, 5h + 7d Weekly Rolling)**
-   - Also exposes `pct_5h`, `pct_weekly`, and `windows` (`5h` + `weekly` rolling limits) in `/api/state`.
-   - Preserve for deep multi-file synthesis and long-horizon reasoning when weekly headroom is tight, or shift coding back here if `agy_claude_5h.pct_weekly < 25%`.
-3. **Google Cloud / Gemini Paid API Credits (`paid_gemini_api`)**
-   - Always check `remaining_usd` and `earliest_grant.end_date`.
-   - Use **Gemini Batch API** (50% cost) for bulk overnight labeling/translation/evaluation, or fund an **x86_64 Linux BYO VPS** (`OpenMausBot → Settings → Self-hosted VPS`) for 24/7 browser/research bots.
-   - Run `ultra sync-gcp-credits` if the dashboard shows stale credit data.
+```bash
+pro status --json
+```
+
+Use `pools`, `routing`, and `advisor` directly. A missing pool, `null` percentage, or stale badge means the value is unknown—do not invent it.
+
+## 2. Routing Rules
+
+1. **Antigravity Gemini (`agy_gemini_weekly`)**
+   - Use the returned `pct`, `pct_5h`, `pct_weekly`, and `windows` when present.
+   - Preserve scarce weekly headroom for deep synthesis; use the recommended coding model for routine work.
+2. **Antigravity Claude / OSS (`agy_claude_5h`)**
+   - Only use this pool if the account returns it.
+   - Follow the live `routing` verdict and respect both 5h and weekly windows when available.
+3. **Google Cloud / Gemini Paid API (`paid_gemini_api`)**
+   - Check `remaining_usd` and `earliest_grant.end_date`.
+   - Use Batch API or a VPS only when it serves a real task and the user approves spend.
 4. **Google Flow / Project Genie (`flow_credits`)**
-   - Monthly credits expire to zero at month-end. Before running `gflow video` or `gflow image`, present the **storyboard + shot list + estimated credit burn** and wait for the user's explicit inline **Allow / 👍** approval.
-5. **Google Colab L4 GPU (`colab_cu`)**
-   - Offload heavy GPU workloads (TTS voice cloning, Whisper transcription, batch SDXL/video frame rendering) via `colab run --gpu L4 <script.py>`.
-   - **Strict Anti-Idle Rule**: Always terminate ephemeral sessions and confirm zero active billing via `colab stop -s <name>` / `colab sessions`.
-6. **Google AI Studio Daily Pool (`ai_studio`)**
-   - Resets daily at midnight Pacific Time; ideal for zero-cost long-context literature verification and multimodal video frame QA.
-7. **Workspace & Worktree Bus (`AI-Projects` / `T3 Code`)**
-   - For heavy repo surgery with multi-file Git diffs, suggest handing the branch/worktree to **T3 Code** (`:3773`) or using `ultra create-worktree`.
-   - Never run `git push`, database migrations, CI dispatches, or spend-incurring CLI commands without an explicit inline Approval Card from the user.
+   - Present storyboard, shot list, and estimated burn before generation.
+5. **Google Colab (`colab_cu`)**
+   - Offload heavy GPU work, then stop ephemeral sessions and confirm zero active billing.
+6. **AI Studio**
+   - The current card is a reset clock, not a live usage balance.
+7. **Worktree / T3 Code**
+   - Use isolated worktrees for multi-file changes.
+   - Never push, migrate databases, dispatch CI, or incur cloud spend without explicit approval.

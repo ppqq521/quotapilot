@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Turnkey idempotent bootstrapper for Google AI Ultra Maximizer (Fleet-Hub v2.1)
+# Turnkey idempotent bootstrapper for Google AI Pro Maximizer (Fleet-Hub v2.3)
 # Usage: ./scripts/bootstrap.sh [--minimal | --with-wheels | --with-skills | --all] [--start-service]
 set -euo pipefail
 
@@ -81,9 +81,10 @@ PY
 
 command -v git >/dev/null 2>&1 || { echo "Error: git is required." >&2; exit 1; }
 
-echo "==> Linking CLI binaries (`ultra` and `fleet`) into ${BIN_DIR}..."
+echo "==> Linking CLI binaries (`pro`, `ultra` and `fleet`) into ${BIN_DIR}..."
 mkdir -p "${BIN_DIR}"
 chmod +x "${REPO_ROOT}/bin/fleet"
+ln -sf "${REPO_ROOT}/bin/fleet" "${BIN_DIR}/pro"
 ln -sf "${REPO_ROOT}/bin/fleet" "${BIN_DIR}/ultra"
 ln -sf "${REPO_ROOT}/bin/fleet" "${BIN_DIR}/fleet"
 
@@ -245,7 +246,7 @@ echo "==> Running doctor check..."
 "${BIN_DIR}/ultra" doctor
 echo ""
 echo "Done! Next steps:"
-echo "  1. Start foreground cockpit: ultra daemon (then open http://127.0.0.1:7788)"
-echo "  2. Or run in background   : ultra service install"
+echo "  1. Start foreground cockpit: pro daemon (then open http://127.0.0.1:7788)"
+echo "  2. Or run in background   : pro service install"
 echo "  3. Calibrate Cloud credit : Click 'Settings / Calibrate' in the web cockpit ($10 / $40 / $50 / $100)"
 echo "  4. Add '${BIN_DIR}' to your shell PATH if not already present."

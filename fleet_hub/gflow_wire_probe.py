@@ -40,7 +40,7 @@ except ImportError as exc:
     class ProfileLockedError(Exception):
         pass
 
-COOKIE_CACHE_PATH = Path.home() / ".config" / "fleet-hub" / "gflow_cookies.json"
+COOKIE_CACHE_PATH = Path.home() / ".config" / "pro-maximizer" / "gflow_cookies.json"
 DEFAULT_UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"

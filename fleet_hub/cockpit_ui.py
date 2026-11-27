@@ -256,7 +256,20 @@ def render_cockpit_page(
     """Render the responsive Telemetry & Governance Cockpit HTML page."""
     is_en = lang == "en"
     use_lang = "en" if is_en else "zh"
-    t = STRINGS[use_lang]
+    t = dict(STRINGS[use_lang])
+    product_name = runtime.product_name
+    if is_en:
+        t["page_title"] = f"{product_name} · Telemetry & Governance Cockpit"
+        t["sec_advisor"] = f"{runtime.plan_label} Quota Advisor"
+        t["sync_maus_team"] = "Sync Sentinel Bots"
+        t["star_prompt_title"] = f"Enjoying {product_name}?"
+        t["star_thanks_desc"] = f"Thanks for supporting {product_name}."
+    else:
+        t["page_title"] = f"{product_name} · 算力统筹驾驶舱"
+        t["sec_advisor"] = f"{runtime.plan_label} 算力参谋 (Quota Advisor)"
+        t["sync_maus_team"] = "同步哨兵 Bot 部门包"
+        t["star_prompt_title"] = f"觉得 {product_name} 好用吗？"
+        t["star_thanks_desc"] = f"祝你充分利用 {runtime.plan_label} 套餐中的每一项额度！"
     other_lang = "zh" if is_en else "en"
     lang_label = "中文" if is_en else "EN"
     next_privacy = "0" if privacy else "1"
@@ -287,12 +300,13 @@ def render_cockpit_page(
     t3_live = bool(t3_bridge and t3_bridge.get("tone") == "live")
 
     roi_pill = ""
-    if isinstance(lens, dict) and float(lens.get("d7_usd") or 0) > 0:
+    monthly_price = float(runtime.subscription_monthly_usd or 0.0)
+    if isinstance(lens, dict) and float(lens.get("d7_usd") or 0) > 0 and monthly_price > 0:
         d7 = float(lens["d7_usd"])
-        roi = d7 / 249.99
+        roi = d7 / monthly_price
         roi_label = f"7d ROI ${d7:,.0f} ({roi:.2f}×)"
         roi_pill = (
-            f'<span class="pill pill-emerald" title="Agy-Lens 7-day API-equivalent savings vs $249.99/mo Ultra">'
+            f'<span class="pill pill-emerald" title="Agy-Lens 7-day API-equivalent value vs ${monthly_price:g}/mo {runtime.plan_label}">'
             f'{html.escape(roi_label)}</span>'
         )
 
@@ -668,6 +682,18 @@ def render_cockpit_page(
     secret_placeholder = "已配置（留空保持不变）" if not is_en else "Configured (leave blank to keep)"
     empty_placeholder = "未设置（留空不改）" if not is_en else "Not set (optional)"
     budget_val = f"{runtime.paid_api_monthly_usd:g}" if runtime.paid_api_monthly_usd > 0 else ""
+    subscription_val = f"{runtime.subscription_monthly_usd:g}" if runtime.subscription_monthly_usd > 0 else ""
+    if runtime.plan == "ultra5":
+        plan_presets_html = '<button type="button" class="btn xs" onclick="setBudgetPreset(40)">Ultra 5x ($40)</button>'
+    elif runtime.plan in ("ultra", "ultra20"):
+        plan_presets_html = '<button type="button" class="btn xs" onclick="setBudgetPreset(100)">Ultra 20x ($100)</button>'
+    else:
+        plan_presets_html = '<button type="button" class="btn xs" onclick="setBudgetPreset(10)">Pro ($10)</button>'
+    notify_placeholder = (
+        "已配置（留空保持不变）" if runtime.fleet_notify_urls and not is_en
+        else "Configured (leave blank to keep)" if runtime.fleet_notify_urls
+        else "tgram://BOT_TOKEN/CHAT_ID"
+    )
 
     return f"""<!doctype html>
 <html lang="{ 'en' if is_en else 'zh-CN' }" data-theme="dark">
@@ -1095,16 +1121,18 @@ def render_cockpit_page(
   <div class="kicker">{html.escape(t['modal_desc'])}</div>
   <div class="presets">
     <span>{html.escape(t['preset_label'])}</span>
-    <button type="button" class="btn xs" onclick="setBudgetPreset(10)">Pro ($10)</button>
-    <button type="button" class="btn xs" onclick="setBudgetPreset(50)">Ultra ($50)</button>
-    <button type="button" class="btn xs" onclick="setBudgetPreset(100)">Ultra 20x ($100)</button>
+    {plan_presets_html}
   </div>
   <form method="POST" action="/api/settings">
     {state_inputs}
     <div class="form-grid">
       <div class="field">
+        <label>{'订阅月费 (USD)' if not is_en else 'Subscription monthly fee (USD)'}</label>
+        <input type="number" step="0.01" min="0" name="FLEET_SUBSCRIPTION_MONTHLY_USD" value="{html.escape(subscription_val)}" placeholder="e.g. 19.99" />
+      </div>
+      <div class="field">
         <label>{html.escape(t['lbl_budget'])}</label>
-        <input id="inp_budget" type="number" step="0.01" min="0" name="PAID_API_MONTHLY_USD" value="{html.escape(budget_val)}" placeholder="50" />
+        <input id="inp_budget" type="number" step="0.01" min="0" name="PAID_API_MONTHLY_USD" value="{html.escape(budget_val)}" placeholder="actual grant" />
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_ext_used'])}</label>
@@ -1115,12 +1143,20 @@ def render_cockpit_page(
         <input id="inp_rem_quick" type="number" step="0.01" min="0" placeholder="e.g. 50.00" oninput="syncExternalFromRemaining()" />
       </div>
       <div class="field">
-        <label>{html.escape(t['lbl_flow_cap'])}</label>
+        <label>{'Flow 月度上限 (0=自动校准)' if not is_en else 'Flow monthly baseline (0=auto)'}</label>
         <input type="number" step="100" min="0" name="FLOW_MONTHLY_CREDITS" value="{runtime.flow_monthly_credits:g}" />
       </div>
       <div class="field">
-        <label>{html.escape(t['lbl_colab_cap'])}</label>
+        <label>{'Colab 月度上限 (0=自动校准)' if not is_en else 'Colab monthly baseline (0=auto)'}</label>
         <input type="number" step="10" min="0" name="COLAB_MONTHLY_CU" value="{runtime.colab_monthly_cu:g}" />
+      </div>
+      <div class="field">
+        <label>{'主力编码模型 (留空=自动)' if not is_en else 'Coding model override (blank = auto)'}</label>
+        <input type="text" name="FLEET_CODING_MODEL" value="{html.escape(runtime.coding_model)}" placeholder="antigravity/gemini-4-neon" />
+      </div>
+      <div class="field">
+        <label>{'轻量任务模型 (留空=自动)' if not is_en else 'Triage model override (blank = auto)'}</label>
+        <input type="text" name="FLEET_ROUTING_TRIAGE_MODEL" value="{html.escape(runtime.routing_triage_model)}" placeholder="antigravity/gemini-4-hydrogen" />
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_model'])}</label>
@@ -1144,7 +1180,7 @@ def render_cockpit_page(
       </div>
       <div class="field full">
         <label>{html.escape(t['lbl_notify'])}</label>
-        <input type="text" name="FLEET_NOTIFY_URLS" value="{html.escape(runtime.fleet_notify_urls)}" placeholder="tgram://BOT_TOKEN/CHAT_ID" />
+        <input type="password" name="FLEET_NOTIFY_URLS" value="" placeholder="{html.escape(notify_placeholder)}" autocomplete="off" />
       </div>
       <div class="field full">
         <label>{html.escape(t['lbl_api_key'])}</label>

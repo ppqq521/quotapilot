@@ -7,23 +7,23 @@ tagline: Lean 2-bot sentinel add-on (Ultra Chief + VPS Cloud Scout) for users pa
 summary: Optional 2-bot sentinel pack (Ultra Chief & VPS Cloud Scout, 1 #ultra-command room) complementing T3 Code (:3773) and Fleet-Hub (:7788) without duplicating IDEs or wasting quotas.
 category: Engineering & Operations
 author:
-  name: Google AI Ultra Maximizer Contributors
+  name: Google AI Pro Maximizer Contributors
 license: MIT
 outcomes:
-  - Keep bots off scarce Gemini Weekly and Paid GCP Credits unless requested (default to Antigravity Claude 5.5 5h rolling quota).
+  - Inspect live quota first and default to the configured Antigravity routing model; avoid Paid GCP Credits unless requested.
   - Run unattended background sentinels, async Deep Research (`gemini-web-research`), and optional Self-hosted BYO Linux VPS tasks cleanly.
   - Defer heavy coding, diffs, and interactive mobile reviews to T3 Code (:3773).
 setupMinutes: 3
 requirements:
   apps: []
   capabilities:
-    - Local CLI `ultra` (from Google AI Ultra Maximizer / Fleet-Hub)
+    - Local CLI `pro` / `ultra` (from Google AI Pro Maximizer / Fleet-Hub)
     - At least one signed-in engine (Google Gemini Antigravity CLI or Claude)
 agents:
   - key: ultra-chief
     name: Ultra Chief
     title: Lightweight Quota & Inbox Sentinel
-    description: Watches live Ultra pools & project inboxes quietly; dispatches async research only when asked.
+    description: Watches live subscription pools & project inboxes quietly; dispatches async research only when asked.
     appearance:
       color: blue
       mascotBody: ghost
@@ -41,13 +41,13 @@ agents:
 
 ## Activation
 
-1. Ensure `Google AI Ultra Maximizer` (`ultra`) is installed and `http://127.0.0.1:7788` is reachable.
+1. Ensure `Google AI Pro Maximizer` (`pro` / `ultra`) is installed and `http://127.0.0.1:7788` is reachable.
 2. Open OpenMausBot **Settings → AI → Providers**, sign in to **Google Gemini (Antigravity)**.
 3. Run `ultra maus apply-team` (uses `--prune` to keep only the 2 lean sentinel bots + `#ultra-command` room).
 
 ## Outcomes
 
-- Default every bot onto **Antigravity Claude 5.5 (5h rolling pool)** (`$0` GCP credits consumed).
+- Inspect live quota and use the configured routing model; do not assume Ultra-only pools or spend GCP credits by default.
 - Keep background monitoring silent unless action is needed; send heavy code work to **T3 Code** (`:3773`).
 - Gate external actions and GCP credit spend behind inline 👍/Allow Approval Cards.
 

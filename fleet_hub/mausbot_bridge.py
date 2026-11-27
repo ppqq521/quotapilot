@@ -210,7 +210,7 @@ def _pick_model(desired: str, available_agy: set[str]) -> str:
     model_id = desired.split("/", 1)[1]
     if model_id in available_agy:
         return desired
-    for fallback in ("claude-opus-5-5", "claude-sonnet-5-5", "gemini-4-neon", "gemini-3.8-flash"):
+    for fallback in ("claude-opus-5-5", "claude-sonnet-5-5", "gemini-4-neon", "gemini-4-hydrogen"):
         if fallback in available_agy:
             return f"antigravity/{fallback}"
     return desired
@@ -308,9 +308,12 @@ def rebalance_openmausbot_models(
 
 def render_team_yaml() -> Path:
     """Render portable team.template.yaml with resolved local paths into state/."""
-    template_path = HUB_ROOT / "teams" / "ultra-solo-studio" / "team.template.yaml"
-    skill_path = HUB_ROOT / "teams" / "ultra-solo-studio" / "skills" / "ultra-quota-advisor" / "SKILL.md"
-    web_skill_path = HUB_ROOT / "teams" / "ultra-solo-studio" / "skills" / "gemini-web-research" / "SKILL.md"
+    team_root = HUB_ROOT / "teams" / "ultra-solo-studio"
+    if not (team_root / "team.template.yaml").is_file():
+        team_root = Path(__file__).resolve().parent / "data" / "teams" / "ultra-solo-studio"
+    template_path = team_root / "team.template.yaml"
+    skill_path = team_root / "skills" / "ultra-quota-advisor" / "SKILL.md"
+    web_skill_path = team_root / "skills" / "gemini-web-research" / "SKILL.md"
     if not template_path.exists():
         raise FileNotFoundError(f"Missing team template: {template_path}")
 
@@ -334,7 +337,7 @@ def apply_ultra_team(secrets: RuntimeSecrets) -> tuple[bool, str]:
     """Apply the Ultra Solo Studio team pack to the running OpenMausBot workspace."""
     cli = resolve_tool_bin("openmausbot")
     if cli is None:
-        return False, "未找到 `openmausbot` CLI，请先运行 `./scripts/bootstrap.sh --with-wheels` 或 `npm install -g openmausbot`"
+        return False, "未找到 `openmausbot` CLI，请运行 `./scripts/bootstrap.sh --with-wheels --with-mausbot` 或 `npm install -g openmausbot`"
 
     url = secrets.openmausbot_url.rstrip("/")
     rendered_path = render_team_yaml()
@@ -552,7 +555,7 @@ def _linux_mausbot_action(action: str) -> tuple[bool, str]:
 
     unit_dir.mkdir(parents=True, exist_ok=True)
     unit_body = f"""[Unit]
-Description=OpenMausBot Harness (Google AI Ultra Maximizer)
+Description=OpenMausBot Harness (Google AI Pro Maximizer)
 After=network-online.target
 
 [Service]

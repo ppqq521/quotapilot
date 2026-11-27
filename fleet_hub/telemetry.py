@@ -1,4 +1,4 @@
-"""Genuine live telemetry probes for all Google AI Ultra compute/resource pools (zero fake mocks)."""
+"""Live telemetry probes for Google AI subscription compute/resource pools."""
 
 from __future__ import annotations
 
@@ -47,6 +47,30 @@ COLAB_ACTIVE_RE = re.compile(r"Active assignments:\s*(\d+)", re.IGNORECASE)
 GDRIVE_USED_RE = re.compile(r"Used:\s*([^\r\n]+)")
 GDRIVE_LIMIT_RE = re.compile(r"Limit:\s*([^\r\n]+)")
 GDRIVE_TRASH_RE = re.compile(r"Trash:\s*([^\r\n]+)")
+
+
+def _resolve_quota_baseline(
+    db: FleetDB,
+    pool: str,
+    observed: float,
+    manual: float,
+    enabled: bool,
+) -> tuple[float, str]:
+    """Resolve a monthly baseline from config or the highest live balance this month."""
+    if manual > 0:
+        return manual, "manual"
+    if not enabled or observed <= 0:
+        return 0.0, "unknown"
+    month = datetime.now().strftime("%Y-%m")
+    key = f"auto_{pool}_baseline_{month}"
+    try:
+        previous = float(db.get_meta(key, "0") or 0)
+    except ValueError:
+        previous = 0.0
+    baseline = max(previous, observed)
+    if baseline > previous:
+        db.set_meta(key, f"{baseline:g}")
+    return baseline, "auto_observed_max"
 
 
 def _with_proxy_env(base_env: dict[str, str]) -> dict[str, str]:
@@ -140,7 +164,17 @@ def _probe_colab(db: FleetDB) -> dict[str, Any]:
     running_alert = active > 0 or rate > 0.0
     badge = "🟠 实例计费中！" if running_alert else ("🟢 官方实时 API (colab usage)" if live_ok else f"🟡 官方快照 ({snap['fetched_at']})")
     badge_en = "🟠 Billing Active!" if running_alert else ("🟢 Live API (colab usage)" if live_ok else f"🟡 Snapshot ({snap['fetched_at']})")
-    pct = min(100.0, (bal / max(secrets.colab_monthly_cu, 1.0)) * 100.0)
+    baseline, baseline_source = _resolve_quota_baseline(
+        db, "colab_cu", bal, secrets.colab_monthly_cu, secrets.auto_calibrate_quotas
+    )
+    pct = min(100.0, (bal / baseline) * 100.0) if baseline > 0 else None
+    baseline_note = (
+        f" · 月度上限 {baseline:g} CU（自动校准）" if baseline_source == "auto_observed_max" else ""
+    )
+    baseline_note_en = (
+        f" · monthly baseline {baseline:g} CU (auto-calibrated)" if baseline_source == "auto_observed_max" else ""
+    )
+    meta = {**snap, "budget_cu": baseline, "budget_source": baseline_source}
     return {
         "pool": "colab_cu",
         "title": "Google Colab L4 GPU 池",
@@ -150,20 +184,20 @@ def _probe_colab(db: FleetDB) -> dict[str, Any]:
         "badge_tone": "warn" if running_alert else ("live" if live_ok else "stale"),
         "primary": f"{bal:.2f} CU 可用",
         "primary_en": f"{bal:.2f} CU left",
-        "detail": f"约 {l4_hours:.0f} 小时 L4 显卡 · 速率 {rate:.2f}/hr · 活跃实例 {active} 个",
-        "detail_en": f"~{l4_hours:.0f}h L4 GPU · burn {rate:.2f}/hr · {active} active",
+        "detail": f"约 {l4_hours:.0f} 小时 L4 显卡 · 速率 {rate:.2f}/hr · 活跃实例 {active} 个{baseline_note}",
+        "detail_en": f"~{l4_hours:.0f}h L4 GPU · burn {rate:.2f}/hr · {active} active{baseline_note_en}",
         "pct": pct,
-        "meta": snap,
+        "meta": meta,
     }
 
 
 def _probe_storage(db: FleetDB, privacy: bool = False) -> dict[str, Any]:
     """Probe workspace storage capacity, AI-Projects size, and Google Drive quota."""
     ws_path = WORKSPACE_ROOT if WORKSPACE_ROOT.exists() else Path.home()
-    st = os.statvfs(ws_path)
-    total_gb = (st.f_blocks * st.f_frsize) / (1024**3)
-    avail_gb = (st.f_bavail * st.f_frsize) / (1024**3)
-    used_gb = total_gb - avail_gb
+    usage = shutil.disk_usage(ws_path)
+    total_gb = usage.total / (1024**3)
+    avail_gb = usage.free / (1024**3)
+    used_gb = usage.used / (1024**3)
     pct = min(100.0, (used_gb / max(total_gb, 1.0)) * 100.0)
     ws_label = redact_path(str(ws_path), privacy=privacy)
     disk_str = f"{ws_label} 可用 {avail_gb:.1f} GB / {total_gb:.0f} GB（已用 {pct:.0f}%）"
@@ -508,6 +542,8 @@ def _parse_probe_json(stdout: str) -> dict[str, Any] | None:
 def _probe_flow_genie(db: FleetDB, privacy: bool = False) -> dict[str, Any]:
     """Probe gflow-cli credits silently via pure-HTTPS nzlxg wire probe (0 browser popups)."""
     secrets = load_secrets()
+    flow_title = "Google Flow + Project Genie" if secrets.plan_label == "Ultra" else "Google Flow"
+    flow_title_en = flow_title
     now = datetime.now()
     last_day = calendar.monthrange(now.year, now.month)[1]
     days_left = max(1, last_day - now.day + 1)
@@ -522,8 +558,8 @@ def _probe_flow_genie(db: FleetDB, privacy: bool = False) -> dict[str, Any]:
     if gflow is None or gflow_py is None or not GFLOW_WIRE_PROBE.exists():
         return {
             "pool": "flow_credits",
-            "title": "Google Flow + Project Genie",
-            "title_en": "Google Flow + Project Genie",
+            "title": flow_title,
+            "title_en": flow_title_en,
             "badge": "⚪ 未安装 gflow-cli",
             "badge_en": "⚪ gflow-cli Not Installed",
             "badge_tone": "muted",
@@ -595,27 +631,36 @@ def _probe_flow_genie(db: FleetDB, privacy: bool = False) -> dict[str, Any]:
             badge = f"🟡 会话快照 ({fetched_short})"
             badge_en = f"🟡 Snapshot ({fetched_short})"
             badge_tone = "stale"
-        denom = secrets.flow_monthly_credits if credits > 10500.0 else min(secrets.flow_monthly_credits, 10000.0)
+        baseline, baseline_source = _resolve_quota_baseline(
+            db, "flow_credits", credits, secrets.flow_monthly_credits, secrets.auto_calibrate_quotas
+        )
+        baseline_note = (
+            f" · 月度上限 {baseline:,.0f}（自动校准）" if baseline_source == "auto_observed_max" else ""
+        )
+        baseline_note_en = (
+            f" · monthly baseline {baseline:,.0f} (auto-calibrated)" if baseline_source == "auto_observed_max" else ""
+        )
+        meta = {**snap, "budget_credits": baseline, "budget_source": baseline_source}
         return {
             "pool": "flow_credits",
-            "title": "Google Flow + Project Genie",
-            "title_en": "Google Flow + Project Genie",
+            "title": flow_title,
+            "title_en": flow_title_en,
             "badge": badge,
             "badge_en": badge_en,
             "badge_tone": badge_tone,
             "primary": f"{credits:,.0f} 积分可用",
             "primary_en": f"{credits:,.0f} credits",
-            "detail": f"{email} · 本月剩余 {days_left} 天清零",
-            "detail_en": f"{email_en} · {days_left}d left until month-end expiry",
-            "pct": min(100.0, (credits / max(denom, 1.0)) * 100.0),
-            "meta": snap,
+            "detail": f"{email} · 本月剩余 {days_left} 天清零{baseline_note}",
+            "detail_en": f"{email_en} · {days_left}d left until month-end expiry{baseline_note_en}",
+            "pct": min(100.0, (credits / baseline) * 100.0) if baseline > 0 else None,
+            "meta": meta,
         }
 
     if busy_locked:
         return {
             "pool": "flow_credits",
-            "title": "Google Flow + Project Genie",
-            "title_en": "Google Flow + Project Genie",
+            "title": flow_title,
+            "title_en": flow_title_en,
             "badge": "🟡 渲染进程占用 · 稍后重试",
             "badge_en": "🟡 Browser Busy · Retry Later",
             "badge_tone": "stale",
@@ -628,8 +673,8 @@ def _probe_flow_genie(db: FleetDB, privacy: bool = False) -> dict[str, Any]:
 
     return {
         "pool": "flow_credits",
-        "title": "Google Flow + Project Genie",
-        "title_en": "Google Flow + Project Genie",
+        "title": flow_title,
+        "title_en": flow_title_en,
         "badge": "🟡 CLI 已安装 · 待登录会话",
         "badge_en": "🟡 CLI Installed · Login Needed",
         "badge_tone": "local",
@@ -656,6 +701,9 @@ def collect_live_telemetry(
         entry = _CACHE_BY_PRIVACY.get(use_privacy)
         if not force and entry is not None and (time.time() - float(entry["ts"])) < TTL_SEC:
             return entry["cards"]
+
+    db.sync_pool_budget("colab_cu", secrets.colab_monthly_cu)
+    db.sync_pool_budget("flow_credits", secrets.flow_monthly_credits)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         f_agy = pool.submit(probe_antigravity_quotas, db, use_privacy)
@@ -712,8 +760,8 @@ def collect_cockpit_snapshot(
             except json.JSONDecodeError:
                 lens_stats = None
 
-    advisor = build_burn_recommendations(cards, lens_stats=lens_stats)
-    routing = compute_routing_verdict(cards, lens_stats=lens_stats)
+    advisor = build_burn_recommendations(cards, lens_stats=lens_stats, secrets=secrets)
+    routing = compute_routing_verdict(cards, lens_stats=lens_stats, secrets=secrets)
     bridges = collect_bridge_statuses(secrets, force=force)
     capabilities = {
         "wakeup_cli": resolve_tool_bin("antigravity-usage") is not None,

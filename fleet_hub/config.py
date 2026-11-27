@@ -1,4 +1,4 @@
-"""Configuration discovery and hot-reloadable secrets loader for Google AI Ultra Maximizer (Fleet-Hub)."""
+"""Configuration discovery and hot-reloadable settings for Google AI Pro Maximizer (Fleet-Hub)."""
 
 from __future__ import annotations
 
@@ -40,11 +40,14 @@ def _discover_secrets_path() -> Path:
     env_path = os.environ.get("FLEET_SECRETS_PATH", "").strip()
     if env_path:
         return Path(env_path).expanduser()
-    primary = Path.home() / ".config" / "ultra-maximizer" / "secrets.env"
-    legacy = Path.home() / ".config" / "fleet-hub" / "secrets.env"
-    if primary.exists():
-        return primary
-    return legacy
+    config_root = Path.home() / ".config"
+    # Prefer the Pro edition's own config, while remaining compatible with an
+    # existing Fleet-Hub / Ultra Maximizer installation.
+    for name in ("pro-maximizer", "ultra-maximizer", "fleet-hub"):
+        candidate = config_root / name / "secrets.env"
+        if candidate.exists():
+            return candidate
+    return config_root / "pro-maximizer" / "secrets.env"
 
 
 HUB_ROOT = _discover_hub_root()
@@ -57,6 +60,29 @@ LOGS_DIR = Path(os.environ.get("FLEET_LOGS_DIR", str(HUB_ROOT / "logs"))).expand
 DB_PATH = STATE_DIR / "fleet.sqlite"
 SECRETS_ENV_PATH = _discover_secrets_path()
 DEV_EXTERNAL = _discover_cmd_wrapper()
+PLAN_DEFAULTS: dict[str, dict[str, float]] = {
+    "pro": {
+        "subscription_monthly_usd": 19.99,
+        "flow_monthly_credits": 1000.0,
+        "colab_monthly_cu": 200.0,
+        "paid_api_monthly_usd": 10.0,
+        "storage_tb": 5.0,
+    },
+    "ultra5": {
+        "subscription_monthly_usd": 99.99,
+        "flow_monthly_credits": 10000.0,
+        "colab_monthly_cu": 1000.0,
+        "paid_api_monthly_usd": 40.0,
+        "storage_tb": 20.0,
+    },
+    "ultra20": {
+        "subscription_monthly_usd": 199.99,
+        "flow_monthly_credits": 25000.0,
+        "colab_monthly_cu": 2000.0,
+        "paid_api_monthly_usd": 100.0,
+        "storage_tb": 30.0,
+    },
+}
 PLAYWRIGHT_BROWSERS_DIR = os.environ.get(
     "PLAYWRIGHT_BROWSERS_PATH",
     str(WORKSPACE_ROOT / "tools" / "playwright-browsers"),
@@ -131,13 +157,42 @@ class RuntimeSecrets:
     fleet_auto_proxy_port: int = 1082
     fleet_privacy_mode: bool = False
     ui_lang: str = "zh"
+    plan: str = "pro"
+    subscription_monthly_usd: float = 19.99
+    coding_model: str = ""
+    routing_triage_model: str = ""
+    auto_calibrate_quotas: bool = True
     t3code_url: str = "http://127.0.0.1:3773"
     openmausbot_url: str = "http://127.0.0.1:8799"
     vps_ssh_alias: str = ""
-    flow_monthly_credits: float = 25000.0
-    colab_monthly_cu: float = 2000.0
+    flow_monthly_credits: float = 1000.0
+    colab_monthly_cu: float = 200.0
     paid_api_monthly_usd: float = 0.0
     paid_api_external_used_usd: float = 0.0
+
+    @property
+    def plan_label(self) -> str:
+        return "Ultra" if self.plan.startswith("ultra") else "Pro"
+
+    @property
+    def plan_tier_label(self) -> str:
+        if self.plan == "ultra":
+            return "Ultra 20x"
+        return {"pro": "Pro", "ultra5": "Ultra 5x", "ultra20": "Ultra 20x"}.get(self.plan, "Pro")
+
+    @property
+    def cloud_credit_preset(self) -> float:
+        key = "ultra20" if self.plan == "ultra" else self.plan
+        return PLAN_DEFAULTS.get(key, PLAN_DEFAULTS["pro"])["paid_api_monthly_usd"]
+
+    @property
+    def storage_tb(self) -> float:
+        key = "ultra20" if self.plan == "ultra" else self.plan
+        return PLAN_DEFAULTS.get(key, PLAN_DEFAULTS["pro"])["storage_tb"]
+
+    @property
+    def product_name(self) -> str:
+        return f"Google AI {self.plan_label} Maximizer"
 
     @property
     def telegram_enabled(self) -> bool:
@@ -199,6 +254,13 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
             return default
         return val in ("1", "true", "yes", "on")
 
+    plan = _get("FLEET_PLAN", "pro").lower()
+    if plan == "ultra":
+        plan = "ultra20"  # Backward-compatible alias for the original 20x-oriented profile.
+    if plan not in PLAN_DEFAULTS:
+        plan = "pro"
+    defaults = PLAN_DEFAULTS[plan]
+
     return RuntimeSecrets(
         telegram_bot_token=_get("TELEGRAM_BOT_TOKEN"),
         telegram_chat_id=_get("TELEGRAM_CHAT_ID"),
@@ -213,12 +275,17 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         fleet_auto_proxy_port=_int("FLEET_AUTO_PROXY_PORT", 1082),
         fleet_privacy_mode=_bool("FLEET_PRIVACY_MODE", False),
         ui_lang=(_get("FLEET_LANG", "zh").lower() if _get("FLEET_LANG", "zh").lower() in ("zh", "en") else "zh"),
+        plan=plan,
+        subscription_monthly_usd=_float("FLEET_SUBSCRIPTION_MONTHLY_USD", defaults["subscription_monthly_usd"]),
+        coding_model=_get("FLEET_CODING_MODEL"),
+        routing_triage_model=_get("FLEET_ROUTING_TRIAGE_MODEL"),
+        auto_calibrate_quotas=_bool("FLEET_AUTO_CALIBRATE", True),
         t3code_url=_get("T3CODE_URL", "http://127.0.0.1:3773") or "http://127.0.0.1:3773",
         openmausbot_url=_get("OPENMAUSBOT_URL", "http://127.0.0.1:8799") or "http://127.0.0.1:8799",
         vps_ssh_alias=_get("VPS_SSH_ALIAS"),
-        flow_monthly_credits=_float("FLOW_MONTHLY_CREDITS", 25000.0),
-        colab_monthly_cu=_float("COLAB_MONTHLY_CU", 2000.0),
-        paid_api_monthly_usd=_float("PAID_API_MONTHLY_USD", 0.0),
+        flow_monthly_credits=_float("FLOW_MONTHLY_CREDITS", defaults["flow_monthly_credits"]),
+        colab_monthly_cu=_float("COLAB_MONTHLY_CU", defaults["colab_monthly_cu"]),
+        paid_api_monthly_usd=_float("PAID_API_MONTHLY_USD", defaults["paid_api_monthly_usd"]),
         paid_api_external_used_usd=_float("PAID_API_EXTERNAL_USED_USD", 0.0),
     )
 

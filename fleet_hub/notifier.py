@@ -69,7 +69,7 @@ def send_test_message(secrets: RuntimeSecrets) -> tuple[bool, str]:
     """Send a connectivity smoke-test notification."""
     return send_notification(
         secrets,
-        "Google AI Ultra Maximizer · 测试通知",
+        "Google AI Pro Maximizer · 测试通知",
         "推送通道连接成功！后续仅在需要审批或配额清零预警时通知；日常交互与手机遥控请直接使用 T3 Code。",
     )
 

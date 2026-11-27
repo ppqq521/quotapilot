@@ -57,7 +57,7 @@ def render_approval_center(db: FleetDB, ai_hub: Path, secrets: RuntimeSecrets) -
     notify_mode = f"Apprise 已接入 ({len(secrets.all_notify_urls())} 通道) ✅" if secrets.notify_enabled else "未配置（交互审批可直接用 T3 Code / 驾驶舱）"
 
     lines: list[str] = [
-        "# Google AI Ultra Maximizer · 统一审批中心 (`_APPROVAL_CENTER`)",
+        f"# {secrets.product_name} · 统一审批中心 (`_APPROVAL_CENTER`)",
         "",
         f"> **监听模式**: 0-Token FSEvents/Stat | **分诊引擎**: {triage_mode} | **推送**: {notify_mode}",
         f"> **电脑端驾驶舱**: `http://127.0.0.1:{secrets.fleet_port}` | **手机/Web 多 Agent**: `{secrets.t3code_url}`",

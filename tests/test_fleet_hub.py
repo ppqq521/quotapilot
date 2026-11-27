@@ -158,6 +158,8 @@ class TestFleetHub(unittest.TestCase):
                 t.join(timeout=2)
 
     def test_db_fd_stability_and_zero_churn_markdown(self) -> None:
+        if not os.path.isdir("/dev/fd"):
+            self.skipTest("file-descriptor stability check requires POSIX /dev/fd")
         with tempfile.TemporaryDirectory(prefix="fleet-fd-") as td:
             root = Path(td)
             db = FleetDB(root / "test.sqlite")
@@ -486,7 +488,7 @@ class TestFleetHub(unittest.TestCase):
                     # Blank password input must not overwrite stored key
                     self.assertNotIn("GEMINI_PAID_API_KEY", p_save.call_args[0][0])
 
-                    for lang_q, marker in [("en", "Ultra Burn Advisor"), ("zh", "算力榨干参谋")]:
+                    for lang_q, marker in [("en", "Pro Quota Advisor"), ("zh", "Pro 算力参谋")]:
                         conn.request("GET", f"/?lang={lang_q}&privacy=1")
                         r_lang = conn.getresponse()
                         html_txt = r_lang.read().decode("utf-8")
@@ -605,7 +607,7 @@ class TestFleetHub(unittest.TestCase):
             now=datetime(2026, 11, 26),
         )
         self.assertEqual(v_low["mode"], "conserve_weekly")
-        self.assertEqual(v_low["recommended_coding_model"], "antigravity/gemini-3.8-flash")
+        self.assertEqual(v_low["recommended_coding_model"], "antigravity/gemini-4-hydrogen")
 
         with tempfile.TemporaryDirectory(prefix="fleet-cache-") as td:
             root = Path(td)

@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "google-ultra-maximizer"
+name = "google-pro-maximizer"
 version = "2.3.0"
-description = "Zero-reinvented-wheels control plane and live 7-pool telemetry cockpit to maximize 100% of a Google AI Ultra subscription."
+description = "Plan-aware control plane and live quota telemetry cockpit for Google AI Pro subscriptions."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"
@@ -20,8 +20,16 @@ Issues = "https://github.com/IMYin/google-ultra-maximizer/issues"
 notify = ["apprise>=1.9.0"]
 
 [project.scripts]
+pro = "fleet_hub.cli_entry:main"
 ultra = "fleet_hub.cli_entry:main"
 fleet = "fleet_hub.cli_entry:main"
+
+[tool.setuptools.package-data]
+fleet_hub = [
+    "data/env.example",
+    "data/teams/ultra-solo-studio/*",
+    "data/teams/ultra-solo-studio/skills/*/*",
+]
 
 [tool.setuptools.packages.find]
 include = ["fleet_hub*"]
