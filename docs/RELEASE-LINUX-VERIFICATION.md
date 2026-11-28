@@ -399,3 +399,24 @@ Release gate: GO
 ```
 
 说明：此 gate 使用 Linux/WSL 的 Docker、`quotapilot-sandbox:1.0` 和官方 Paseo 容器 endpoint；本机 macOS release gate 因本机无 Docker 仍会显示 sandbox_preflight 失败属于预期。
+
+## 24. `pro release-gate --json` 最终结果
+
+修复 CLI 未加载 `RuntimeSecrets` 的问题后，在 WSL Ubuntu + Docker 29.1.3 + `quotapilot-sandbox:1.0` + 官方 Paseo 容器环境运行：
+
+```json
+{
+  "ok": true,
+  "checks": [
+    {"name":"package_version","ok":true,"detail":"found 2.4.0, expected 2.4.0"},
+    {"name":"release_docs","ok":true,"detail":"all present"},
+    {"name":"sandbox_preflight","ok":true,"detail":"all passed"},
+    {"name":"package_artifact","ok":true,"detail":"quotapilot-2.4.0-py3-none-any.whl"},
+    {"name":"metrics_scrape","ok":true,"detail":"loopback /metrics returned Prometheus text"},
+    {"name":"git_clean","ok":true,"detail":"clean"}
+  ],
+  "blocking_failures": []
+}
+```
+
+结论：`pro release-gate --json` 返回 `ok=true`，技术发布门禁 GO。

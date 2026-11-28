@@ -67,6 +67,6 @@
 
 ## 5. 当前结论
 
-**QuotaPilot v1.0 GA 的技术门禁已 GO：147 项测试全绿、官方容器 Agent 创建通过、容器内 QuotaPilot E2E 完成、Prometheus UP、kill/rollback 通过、WSL release gate 全绿。**
+**QuotaPilot v1.0 GA 的技术门禁已 GO：148 项测试全绿、官方容器 Agent 创建通过、容器内 QuotaPilot E2E 完成、Prometheus UP、kill/rollback 通过、WSL release gate 全绿。**
 
 仍留给人类：7 天 Alpha/RC 观察、Go/No-Go、合并 main、打 tag、推送和发布。`release` 分支当前不合并、不 push。
