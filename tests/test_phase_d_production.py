@@ -21,6 +21,7 @@ from fleet_hub.db import FleetDB
 from fleet_hub.notifier import notify_event
 from fleet_hub.planner import build_plan, persist_plan
 from fleet_hub.sandbox import execute_sandbox, make_sandbox_runner, preview_sandbox
+from fleet_hub.service_manager import _daemon_command
 from fleet_hub.taskgraph import TaskGraph, TaskNode
 
 
@@ -239,7 +240,9 @@ class TestProduction(unittest.TestCase):
     @patch("fleet_hub.cockpit.load_secrets", return_value=RuntimeSecrets())
     def test_metrics_reads_persisted_snapshot(self, _secrets):
         self.db.set_meta(executor.KILL_KEY, "1")
-        self.db.set_meta(executor.RUN_PREFIX + "example", "{}")
+        self.db.set_meta(executor.RUN_PREFIX + "example", json.dumps({"status": "running"}))
+        self.db.set_meta(executor.BUDGET_PREFIX + "example", json.dumps({"reserved": 1.5, "actual": 0, "closed": False}))
+        self.db.set_meta("exec_claim:example", json.dumps({"owner": "test", "ts": 1}))
         self.db.upsert_task({
             "task_id": "task1", "project": "test", "project_repo_path": "", "title": "test",
             "source_file": "executor", "content_sha256": "sha1", "raw_markdown": "",
@@ -261,9 +264,20 @@ class TestProduction(unittest.TestCase):
                         "roi_measured_attempts", "roi_valued_outputs", "verification_passed"):
                 self.assertIn(f"quotapilot_{key} 1\n", metrics)
             self.assertIn("quotapilot_verification_failed 0\n", metrics)
+            self.assertIn("quotapilot_running_runs 1\n", metrics)
+            self.assertIn("quotapilot_active_run_claims 1\n", metrics)
+            self.assertIn("quotapilot_budget_active_reservations 1\n", metrics)
+            self.assertIn("quotapilot_budget_reserved_usd 1.5\n", metrics)
         finally:
             cockpit.shutdown()
             thread.join(timeout=5)
+
+
+    def test_service_daemon_command_targets_daemon(self) -> None:
+        cmd = _daemon_command()
+        self.assertGreaterEqual(len(cmd), 3)
+        self.assertEqual(cmd[-1], "daemon")
+        self.assertTrue(any("fleet" in part or "fleet_hub" in part for part in cmd))
 
 
 class TestHostDiscovery(unittest.TestCase):
