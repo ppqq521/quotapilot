@@ -46,7 +46,7 @@
 
 - 分支：`main`
 - 包版本：`2.4.0`
-- 全量测试：**153 项全绿**（本地 macOS + CI matrix）
+- 全量测试：**154 项全绿**（本地 macOS + CI matrix）
 - 驾驶舱：`http://127.0.0.1:7788`，三页布局、可视化总览、雷达/热力图、DAG 画布已实现
 - 已完成：Phase 0 / A / B / C / D(MVP) 全部合并
 - 已完成验证：官方 Paseo 容器 Agent E2E、3 个宿主 Paseo 项目 E2E、Prometheus 实抓、kill/rollback、干净安装/升级/卸载、Linux/WSL `pro release-gate --json` GO

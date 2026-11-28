@@ -167,7 +167,9 @@ def _default_runner(argv: list[str], cwd: Path, env: dict[str, str], timeout: in
 
 def _git(worktree: Path, args: list[str]) -> str:
     proc = subprocess.run(["git", "-C", str(worktree), *args], capture_output=True, text=True, timeout=30)
-    return proc.stdout if proc.returncode == 0 else ""
+    if proc.returncode != 0:
+        raise RuntimeError((proc.stderr or proc.stdout or f"git {' '.join(args)} failed").strip()[:300])
+    return proc.stdout
 
 
 def git_changed_files(worktree: Path, base_sha: str = "") -> list[str]:
@@ -284,7 +286,10 @@ def verify_worktree(
             )
         )
 
-    changed = (changed_files_fn or git_changed_files)(wt, base_sha)
+    try:
+        changed = (changed_files_fn or git_changed_files)(wt, base_sha)
+    except RuntimeError as exc:
+        return VerifyResult(False, f"changed-files check failed: {exc}")
     scope = check_scope(changed, allowed_files, read_only)
 
     failed = [c for c in results if not c.ok]

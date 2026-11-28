@@ -301,6 +301,12 @@ class TestVerifier(unittest.TestCase):
         self.assertTrue(vf.check_scope(["x.py"], [], False))  # no allowlist is fail-closed
         self.assertTrue(vf.check_scope(["x.py"], [], True))  # read-only task modified files
 
+    def test_verify_fails_closed_when_git_status_unavailable(self):
+        with tempfile.TemporaryDirectory() as td:
+            result = vf.verify_worktree(td, ["python -c 'import sys; sys.exit(0)'"], allowed_files=["x.py"])
+        self.assertFalse(result.passed)
+        self.assertIn("changed-files check failed", result.reason)
+
     def test_manual_acceptance_requires_human_review(self):
         with tempfile.TemporaryDirectory() as td:
             result = vf.verify_worktree(

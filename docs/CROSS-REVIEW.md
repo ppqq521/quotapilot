@@ -7,7 +7,7 @@
 
 ## 结论
 
-- 全量测试：**153 项全绿**
+- 全量测试：**154 项全绿**
 - 覆盖率：**72%**（核心模块 ≥80% 目标已达成）
 - CI：`test` / `build` / `notify-smoke` 均成功
 - 发布门禁：Linux/WSL 环境 `pro release-gate --json` 返回 `ok=true`
@@ -30,7 +30,7 @@
 | P1-2 | 已修复 | `stop_unconfirmed` 下次 kill 会重试停止，成功后才标 killed | `executor.py:918-937` |
 | P1-3 | 已修复 | `advance_run` 按节点数 × verify timeout + 120s 设置 claim TTL | `executor.py:74/734` |
 | P1-4 | 已修复 | 空 worktree 路径 `Path("")` 等于当前目录，可能误在主仓库验证 | `executor.py:664-676`、`verifier.py:245-248` |
-| P1-5 | 待修复 | git 命令失败时 `git_changed_files` 回退为空，scope 检查 fail-open | `verifier.py:168-184/203-211` |
+| P1-5 | 已修复 | git status/diff 失败时 verifier fail-closed，不再把未知变更当作空变更 | `verifier.py:168-184/203-211` |
 | P1-6 | 已修复 | manual acceptance 非 read-only 时直接要求人工复核，不再回退默认测试 | `verifier.py:253-296` |
 | P1-7 | 已修复 | 审批要求 `approval_verify` 记录绑定 `head_sha` 与 verify output SHA | `worktree.py:152-226`、`executor.py`、`cli.py` |
 | P1-8 | 已修复 | `scrub_env` 扩展拦截常见 token/secret/key/credential/AWS/GitHub/HF/notify | `config.py:97-117` |
@@ -59,9 +59,9 @@
 3. `verifier.verify_worktree` 对空 worktree 路径 fail-closed。
 4. 增加 `CHANGELOG.md`，并纳入 release gate 必需文档。
 5. 发布文档状态统一：SMOKE / MAGPIE-E2E / AGENTS / ROLLBACK-DRILL。
-6. 测试数统一为 153；README 图片改为 PNG + 压缩 GIF。
+6. 测试数统一为 154；README 图片改为 PNG + 压缩 GIF。
 
 ## 需要人工决策
 
 - P0-2/P1-9 已按 fail-closed 策略收口；部署方仍需设置 `FLEET_REPO_ALLOWLIST` 为实际项目根。
-- P1-1/P1-5 仍是下一轮可继续加强项；P1-2/P1-3/P1-6/P1-7 已修复。
+- P1-1 的实际成本未知策略仍可继续加强；其余列出的 P1 已完成。
