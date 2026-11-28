@@ -372,3 +372,30 @@ MCP 直连：
 - logs: 用户 prompt 后输出 `OK`
 
 结论：之前 `create_agent` 崩溃是因为自建 Node 镜像不符合 Paseo 官方容器运行模型；改用官方镜像后，容器化 Agent 创建已打通。
+
+## 23. 官方容器下的 QuotaPilot 全链路与最终 release gate
+
+已完成官方 Paseo 容器 + QuotaPilot 端到端：
+
+- 官方镜像 `ghcr.io/getpaseo/paseo:latest`
+- 子镜像安装 Pi `1.7.0`
+- 容器内非 root `paseo` 用户、`/home/paseo`、`/workspace`
+- Run ID：`run-2611282118-8a94`
+- Agent ID：`1c7e9582-e7c5-45ac-b862-4461de72e9db`
+- Task：`exec-2118-8a94-impl`
+- 已验证 SHA：`976d5830dc067071537e3e5813f4de7fc1957ea9`
+- 合并 SHA：`7dfe736980c95fe627afa04f04e5a48a82fb613f`
+
+最终 Linux release gate（官方容器环境）：
+
+```text
+Release gate: GO
+  [ok] package_version: found 2.4.0, expected 2.4.0
+  [ok] release_docs: all present
+  [ok] sandbox_preflight: all passed
+  [ok] package_artifact: quotapilot-2.4.0-py3-none-any.whl
+  [ok] metrics_scrape: loopback /metrics returned Prometheus text
+  [ok] git_clean: clean
+```
+
+说明：此 gate 使用 Linux/WSL 的 Docker、`quotapilot-sandbox:1.0` 和官方 Paseo 容器 endpoint；本机 macOS release gate 因本机无 Docker 仍会显示 sandbox_preflight 失败属于预期。
