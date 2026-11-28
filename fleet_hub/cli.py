@@ -198,6 +198,43 @@ def cmd_gcp_login(_args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def cmd_research(args: argparse.Namespace) -> int:
+    from fleet_hub.deep_research import run_research
+
+    db = FleetDB()
+    secrets = load_secrets()
+    out = Path(args.out).expanduser() if args.out else None
+    res = run_research(
+        db,
+        args.query,
+        secrets,
+        out_dir=out,
+        report_source=args.source,
+        backend=(args.backend or None),
+    )
+    if getattr(args, "json", False):
+        print(
+            json.dumps(
+                {
+                    "ok": res.ok,
+                    "message": res.message,
+                    "backend": res.backend,
+                    "report_path": res.report_path,
+                    "citations": res.citations,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+    else:
+        print(res.message)
+        if res.report_path:
+            print("报告:", res.report_path)
+        if res.citations:
+            print("引用:", len(res.citations))
+    return 0 if res.ok else 1
+
+
 def cmd_maus(args: argparse.Namespace) -> int:
     secrets = load_secrets()
     if args.action == "apply-team":
@@ -307,6 +344,14 @@ def main() -> int:
 
     p_gcpl = sub.add_parser("gcp-login", help="Open one-time browser login for Google Cloud Billing Credits probe")
     p_gcpl.set_defaults(func=cmd_gcp_login)
+
+    p_res = sub.add_parser("research", help="Run deep research via gpt-researcher (local/other providers; not Google compute)")
+    p_res.add_argument("query")
+    p_res.add_argument("--backend", default="")
+    p_res.add_argument("--source", default="web")
+    p_res.add_argument("--out", default="")
+    p_res.add_argument("--json", action="store_true")
+    p_res.set_defaults(func=cmd_research)
 
     p_maus = sub.add_parser("maus", help="Manage optional OpenMausBot service, team injection, and pairing")
     p_maus.add_argument("action", choices=["install", "status", "restart", "uninstall", "apply-team", "pair"])

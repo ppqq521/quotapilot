@@ -975,6 +975,36 @@ class TestFleetHub(unittest.TestCase):
         self.assertNotIn("/api/paseo-pair", html_minimal)
         self.assertNotIn('href="http://127.0.0.1:6767"', html_minimal)
 
+    def test_deep_research_adapter_mock(self) -> None:
+        import fleet_hub.deep_research as dr
+        from fleet_hub.deep_research.base import ResearchResult
+
+        self.assertEqual(RuntimeSecrets().deep_research_backend, "gpt-researcher")
+        with tempfile.TemporaryDirectory() as td:
+            db = FleetDB(Path(td) / "t.sqlite")
+
+            class FakeBackend:
+                name = "fake"
+
+                def run(self, req):
+                    return ResearchResult(
+                        True, "ok", report_markdown="# Report\nhello\n",
+                        citations=["https://example.com"], backend="fake",
+                    )
+
+            orig = dr.get_backend
+            dr.get_backend = lambda name, secrets: FakeBackend()
+            try:
+                res = dr.run_research(db, "routing test", RuntimeSecrets(), out_dir=Path(td) / "out")
+            finally:
+                dr.get_backend = orig
+            self.assertTrue(res.ok)
+            self.assertTrue(Path(res.report_path).exists())
+            self.assertIn("hello", Path(res.report_path).read_text(encoding="utf-8"))
+            rows = db.list_research_reports()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["backend"], "fake")
+
     def test_github_star_prompt_and_confetti_flow(self) -> None:
         sec = RuntimeSecrets()
 

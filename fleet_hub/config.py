@@ -174,6 +174,10 @@ class RuntimeSecrets:
     colab_monthly_cu: float = 200.0
     paid_api_monthly_usd: float = 0.0
     paid_api_external_used_usd: float = 0.0
+    deep_research_backend: str = "gpt-researcher"
+    research_llm_provider: str = ""
+    research_llm_model: str = ""
+    research_search_api: str = "duckduckgo"
 
     @property
     def plan_label(self) -> str:
@@ -293,6 +297,10 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         colab_monthly_cu=_float("COLAB_MONTHLY_CU", defaults["colab_monthly_cu"]),
         paid_api_monthly_usd=_float("PAID_API_MONTHLY_USD", defaults["paid_api_monthly_usd"]),
         paid_api_external_used_usd=_float("PAID_API_EXTERNAL_USED_USD", 0.0),
+        deep_research_backend=_get("FLEET_DEEP_RESEARCH_BACKEND", "gpt-researcher") or "gpt-researcher",
+        research_llm_provider=_get("FLEET_RESEARCH_LLM_PROVIDER"),
+        research_llm_model=_get("FLEET_RESEARCH_LLM_MODEL"),
+        research_search_api=_get("FLEET_RESEARCH_SEARCH_API", "duckduckgo") or "duckduckgo",
     )
 
 

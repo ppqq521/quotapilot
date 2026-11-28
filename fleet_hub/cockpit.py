@@ -254,6 +254,7 @@ class CockpitServer:
                     "/api/maus-pair",
                     "/api/sync-maus-team",
                     "/api/rebalance",
+                    "/api/research",
                 ):
                     cockpit.db.increment_meta_int("cockpit_user_ops")
 
@@ -363,6 +364,35 @@ class CockpitServer:
                         self._send_json(200, {"ok": True})
                     else:
                         self._redirect("/")
+                    return
+
+                if parsed.path == "/api/research":
+                    from .deep_research import run_research
+
+                    query = str(form.get("query") or "").strip()
+                    if not query:
+                        self._send_json(400, {"ok": False, "error": "empty_query"})
+                        return
+                    res = run_research(
+                        cockpit.db,
+                        query,
+                        load_secrets(),
+                        report_source=str(form.get("source") or "web"),
+                        backend=(str(form.get("backend") or "") or None),
+                    )
+                    if is_json:
+                        self._send_json(
+                            200 if res.ok else 400,
+                            {
+                                "ok": res.ok,
+                                "message": res.message,
+                                "backend": res.backend,
+                                "report_path": res.report_path,
+                                "citations": res.citations,
+                            },
+                        )
+                    else:
+                        self._redirect(_home_redirect_url("1" if res.ok else "0", res.message))
                     return
 
                 task_id = str(form.get("task_id", "")).strip()

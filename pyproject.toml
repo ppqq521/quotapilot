@@ -18,6 +18,7 @@ Issues = "https://github.com/ppqq521/google-pro-maximizer/issues"
 
 [project.optional-dependencies]
 notify = ["apprise>=1.9.0"]
+research = ["gpt-researcher"]
 
 [project.scripts]
 pro = "fleet_hub.cli_entry:main"

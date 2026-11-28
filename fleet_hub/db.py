@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import secrets
 import sqlite3
 import time
@@ -100,6 +101,16 @@ class FleetDB:
                 CREATE TABLE IF NOT EXISTS meta (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS research_reports (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    query TEXT NOT NULL,
+                    backend TEXT NOT NULL,
+                    report_path TEXT NOT NULL DEFAULT '',
+                    citations TEXT NOT NULL DEFAULT '[]',
+                    ok INTEGER NOT NULL DEFAULT 0
                 );
                 """
             )
@@ -291,6 +302,30 @@ class FleetDB:
             "dismissed": dismissed,
             "starred_recorded": starred_recorded,
         }
+
+    def add_research_report(
+        self, query: str, backend: str, report_path: str, citations: list[str], ok: bool
+    ) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO research_reports (created_at, query, backend, report_path, citations, ok) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    now_iso(),
+                    query[:500],
+                    backend[:80],
+                    report_path[:1000],
+                    json.dumps(citations, ensure_ascii=False)[:20000],
+                    1 if ok else 0,
+                ),
+            )
+
+    def list_research_reports(self, limit: int = 20) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM research_reports ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+            return [dict(r) for r in rows]
 
     def get_or_create_csrf_token(self) -> str:
         existing = self.get_meta("cockpit_csrf_token", "")
