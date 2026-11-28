@@ -20,6 +20,9 @@
 | 沙箱预检 | 正确 BLOCKED | 缺 image / Docker / non-local Paseo host |
 | 本地 release gate（macOS 开发机） | NO-GO，唯一 blocking 为 sandbox_preflight | `pro release-gate --json` |
 | Linux release gate（WSL Ubuntu） | **GO**，全部 checks 通过 | `docs/RELEASE-LINUX-VERIFICATION.md` |
+| Prometheus 实抓 | **UP**，`quotapilot` target + `quotapilot_kill_switch` 查询成功 | `docs/RELEASE-LINUX-VERIFICATION.md` |
+| kill switch 真实演练 | **通过**：真跑后 kill、阻断新派发、release 恢复 | `docs/RELEASE-KILL-DRILL.md` |
+| 回滚演练 | **通过**：配置 dry-run、SQLite backup、2.3.0 ↔ 2.4.0 wheel | `docs/RELEASE-ROLLBACK-DRILL.md` |
 
 ## 2. Workstream 状态
 
