@@ -63,6 +63,17 @@ class TestExecutorDryRun(unittest.TestCase):
         # never auto-grant bypass/yolo permissions
         self.assertNotIn("bypass", " ".join(c.argv).lower())
 
+    def test_advance_run_builds_sandbox_runner_when_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = FleetDB(Path(td) / "advance.sqlite")
+            run = {"run_id": "r1", "status": "running", "goal": "g", "project": "p", "repo_path": td,
+                   "created_at": "now", "caps": {}, "spent_real_usd": 0.0, "agents_launched": 0, "nodes": {}}
+            ex.save_run(db, run)
+            secrets = RuntimeSecrets(sandbox_required=True, sandbox_image="python:3.11", sandbox_paseo_host="sandbox:6779")
+            with mock.patch("fleet_hub.executor.make_sandbox_runner", return_value=mock.Mock()) as make_runner:
+                ex.advance_run(db, "r1", secrets=secrets, client=mock.Mock())
+            make_runner.assert_called_once()
+
     def test_map_worktree_path_for_remote_container(self):
         secrets = RuntimeSecrets(sandbox_worktree_container_root="/home/paseo", sandbox_worktree_host_root="/host/home")
         self.assertEqual(
@@ -194,7 +205,11 @@ class TestExecutorDryRun(unittest.TestCase):
             ex.record_budget_actual(db, "r1", 1.2)
             data = json.loads(db.get_meta("exec_budget:r1"))
             self.assertEqual(data["actual"], 1.2)
+            self.assertEqual(data["reserved"], 0.0)
             self.assertTrue(data["closed"])
+            # Closed reservations must not block later runs.
+            ok, msg = ex.reserve_budget(db, "r3", 2.0, 3.0)
+            self.assertTrue(ok, msg)
             ex.release_budget(db, "r1")
             self.assertEqual(db.get_meta("exec_budget:r1"), "")
 
@@ -250,6 +265,11 @@ class TestVerifier(unittest.TestCase):
         )
         self.assertIsNone(vf.classify_acceptance("echo hi; rm -rf /"))
         self.assertIsNone(vf.classify_acceptance("运行测试"))
+
+    def test_verify_empty_worktree_fails_closed(self):
+        result = vf.verify_worktree("", ["python -m unittest"], read_only=False)
+        self.assertFalse(result.passed)
+        self.assertIn("worktree not found", result.reason)
 
     def test_check_scope(self):
         self.assertEqual(vf.check_scope(["fleet_hub/a.py"], ["fleet_hub/*"], False), [])

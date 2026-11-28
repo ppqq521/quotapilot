@@ -46,12 +46,12 @@ quotapilot_budget_actual_usd 0.0
 
 见 [`RELEASE-ARTIFACTS.md`](RELEASE-ARTIFACTS.md)。
 
-## 5. 仍待部署侧完成
+## 5. 已完成的部署侧验证
 
-- 真实 Docker/容器化 Paseo daemon 与 Agent 运行时证据
-- 真实 Prometheus 抓取与告警触发
-- macOS/Linux 干净机器安装与升级/卸载演练
-- 3 个真实项目 `assisted` 灰度
+- 官方 Paseo Docker 镜像 + Pi provider 容器 Agent：见 `RELEASE-CONTAINER-E2E.md`
+- 真实 Prometheus 抓取：见 `RELEASE-LINUX-VERIFICATION.md` §20
+- macOS / Linux 干净安装、升级、卸载：见 `RELEASE-ARTIFACTS.md`
+- 3 个真实项目 `assisted` 灰度：见 `RELEASE-MAGPIE-E2E.md`
 
 ## 6. Magpie 免费模型冒烟测试
 

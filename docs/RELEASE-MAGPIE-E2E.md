@@ -35,7 +35,7 @@ def greet(name):
 
 ## 说明
 
-本次是模型/流水线端到端验证，使用宿主机 Paseo（不是容器化 Paseo），因此不构成 GA 的沙箱运行时证据。容器化 Paseo + Pi provider 仍待完成 daemon 生命周期问题。
+本批 3 个项目使用宿主机 Paseo，属于模型/流水线 E2E。容器化 Paseo + Pi provider 已由官方 `ghcr.io/getpaseo/paseo:latest` 子镜像验证通过，见 `RELEASE-CONTAINER-E2E.md`。
 
 ## 3 个项目批次
 

@@ -244,7 +244,7 @@ def verify_worktree(
     at least one command actually ran, and the write whitelist was respected."""
     wt = Path(worktree)
     run = runner or _default_runner
-    if not wt.is_dir():
+    if not str(worktree).strip() or not wt.is_dir():
         return VerifyResult(False, f"worktree not found: {wt}")
 
     env = scrub_env(os.environ, keep=keep_env)

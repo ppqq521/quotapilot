@@ -45,7 +45,7 @@ def evaluate_release_gate(
         record("package_version", version == "2.4.0", f"found {version or 'empty'}, expected 2.4.0")
 
     required_docs = [
-        "README.md", "docs/RELEASE-PLAN.md", "docs/RELEASE-ARTIFACTS.md",
+        "README.md", "CHANGELOG.md", "docs/RELEASE-PLAN.md", "docs/RELEASE-ARTIFACTS.md",
         "docs/RELEASE-SMOKE.md", "docs/RELEASE-RUNBOOK.md", "docs/RELEASE-LINUX-VERIFICATION.md", "CREDITS.md", "LICENSE",
     ]
     missing = [name for name in required_docs if not (repo_root / name).exists()]

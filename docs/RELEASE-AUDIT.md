@@ -10,7 +10,7 @@
 
 | 项 | 结果 | 证据 |
 |---|---|---|
-| 全量测试 | **147 项全绿** | `python -m unittest discover -s tests` |
+| 全量测试 | **148 项全绿** | `python -m unittest discover -s tests` |
 | 核心模块覆盖率 | 全部 ≥80% | executor 82% / verifier 85% / worktree 86% / cockpit 80% / agent_registry 90% |
 | 全项目覆盖率 | 72% | CI 门槛 70% |
 | 发布工件 | wheel + sdist 构建成功 | `docs/RELEASE-ARTIFACTS.md` |

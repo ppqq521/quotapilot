@@ -26,6 +26,9 @@ pro = "fleet_hub.cli_entry:main"
 ultra = "fleet_hub.cli_entry:main"
 fleet = "fleet_hub.cli_entry:main"
 
+[tool.setuptools]
+license-files = ["LICENSE", "CREDITS.md"]
+
 [tool.setuptools.package-data]
 fleet_hub = [
     "data/env.example",

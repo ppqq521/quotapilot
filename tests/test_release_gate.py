@@ -15,7 +15,7 @@ from fleet_hub import cli, release_gate
 class TestReleaseGate(unittest.TestCase):
     def _repo(self, root: Path) -> None:
         (root / "pyproject.toml").write_text('[project]\nversion = "2.4.0"\n', encoding="utf-8")
-        for name in ("README.md", "CREDITS.md", "LICENSE"):
+        for name in ("README.md", "CHANGELOG.md", "CREDITS.md", "LICENSE"):
             (root / name).write_text("x", encoding="utf-8")
         (root / "docs").mkdir()
         for name in ("RELEASE-PLAN.md", "RELEASE-ARTIFACTS.md", "RELEASE-SMOKE.md", "RELEASE-RUNBOOK.md", "RELEASE-LINUX-VERIFICATION.md"):

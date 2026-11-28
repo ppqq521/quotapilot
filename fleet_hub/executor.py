@@ -129,6 +129,8 @@ def reserve_budget(db: Any, run_id: str, amount: float, cap: float | None) -> tu
                 continue
             try:
                 data = json.loads(row["value"])
+                if data.get("closed"):
+                    continue
                 reserved += float(data.get("reserved") or 0)
             except (TypeError, ValueError, json.JSONDecodeError):
                 continue
@@ -161,6 +163,7 @@ def record_budget_actual(db: Any, run_id: str, actual: float) -> None:
         except json.JSONDecodeError:
             data = {}
         data["actual"] = float(actual)
+        data["reserved"] = 0.0
         data["closed"] = True
         conn.execute("UPDATE meta SET value = ? WHERE key = ?", (json.dumps(data), key))
 
@@ -731,6 +734,13 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
         raise KeyError(run_id)
     if run["status"] != "running":
         return run
+    if getattr(secrets, "sandbox_required", True) and verify_runner is None:
+        verify_runner = make_sandbox_runner(
+            getattr(secrets, "sandbox_image", ""),
+            allowed_domains=_csv(getattr(secrets, "sandbox_allowed_domains", "")),
+            allowed_mcp=_csv(getattr(secrets, "sandbox_allowed_mcp", "")),
+            allowed_plugins=_csv(getattr(secrets, "sandbox_allowed_plugins", "")),
+        )
     if not _claim_run(db, run_id, owner):
         return run
     try:

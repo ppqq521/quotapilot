@@ -1,5 +1,7 @@
 # QuotaPilot 回滚演练
 
+- 日期：2026-11-28
+
 ## 1. 配置回滚：恢复 dry-run 默认
 
 设置：
@@ -34,7 +36,7 @@ sqlite3 <db> ".backup '<backup>'"
 
 结论：SQLite 备份恢复路径可用。
 
-## 3. 未执行项
+## 3. 版本降级/恢复演练（已完成）
 
 已用本地 artifact 完成 wheel 版本降级重装：
 

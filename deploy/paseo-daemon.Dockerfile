@@ -1,4 +1,5 @@
-# Containerized Paseo daemon for QuotaPilot sandbox verification.
+# DEPRECATED for GA: use deploy/paseo-official.Dockerfile (official Paseo image).
+# This Node-based image is kept only as a historical/local experiment.
 # Build (Linux/WSL):
 #   docker build -f deploy/paseo-daemon.Dockerfile -t quotapilot-paseo:0.18.1-pi-stable .
 # Run:
