@@ -289,3 +289,25 @@ Paseo 创建 agent 的两条候选路径仍未打通：
 - 固定 Pi `1.6.1` 重建容器后，MCP `create_workspace` 仍成功，`create_agent` 仍 `RemoteDisconnected`
 
 结论：Paseo `create_agent` 崩溃与 Pi CLI 版本无关。Dockerfile 恢复 Pi `1.7.0`。
+
+## 20. Prometheus 实际抓取
+
+在 WSL Ubuntu 24.04 安装 Prometheus `2.45.3+ds`，使用自定义配置抓取 QuotaPilot：
+
+```yaml
+scrape_configs:
+  - job_name: quotapilot
+    static_configs:
+      - targets: ["127.0.0.1:7788"]
+    metrics_path: /metrics
+```
+
+启动后实测：
+
+```text
+targets: [('quotapilot', 'up', '')]
+query quotapilot_kill_switch:
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"quotapilot_kill_switch","instance":"127.0.0.1:7788","job":"quotapilot"},"value":[...,"0"]}]}}
+```
+
+结论：Prometheus 实际抓取已通过，不再只依赖直接 curl `/metrics`。
