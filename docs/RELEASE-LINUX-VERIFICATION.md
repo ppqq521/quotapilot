@@ -321,3 +321,54 @@ query quotapilot_kill_switch:
 - `create_agent` 仍 `RemoteDisconnected`
 
 结论：禁用 thinking 参数无法绕过 Paseo Pi provider 的 `create_agent` 崩溃。
+
+## 22. 官方文档定位到根因：必须使用 Paseo 官方 Docker 镜像
+
+外部文档核对：
+
+- [Pi - Paseo Docs](https://paseo.sh/docs/supported-providers/pi)
+- [Docker - Paseo Docs](https://paseo.sh/docs/docker)
+
+关键差异：
+
+- 官方镜像是 `ghcr.io/getpaseo/paseo:latest`
+- daemon 和 launched agents 以非 root `paseo` 用户运行
+- 状态在 `/home/paseo/.paseo`
+- agent CLI/凭据在 `/home/paseo`
+- 工作区挂载在 `/workspace`
+- 官方镜像不内置 agent CLI，需要子镜像安装
+
+按官方文档构建子镜像：
+
+```dockerfile
+FROM ghcr.io/getpaseo/paseo:latest
+USER root
+RUN npm install -g @earendil-works/pi-coding-agent@1.7.0
+```
+
+并以非 root `paseo` 用户、官方目录结构运行：
+
+- `/home/paseo/.pi/agent/models.json`
+- `/home/paseo/.pi/agent/settings.json`
+- `/home/paseo/.pi/agent/auth.json`
+- `/home/paseo/.paseo`
+- `/workspace`
+
+结果：
+
+```text
+container: Up (healthy)
+docker exec --user paseo: pi 1.7.0
+pi --provider magpie --model workbuddy/hy4flash-free --print "Reply OK only" → OK
+paseo status → pi available=true
+```
+
+MCP 直连：
+
+- `create_workspace(path=/workspace)` 成功
+- `create_agent(provider=pi/magpie/workbuddy/hy4flash-free, initialPrompt=...)` 成功
+- Agent ID: `f6f2bf84-19bf-4de6-b757-14b46ab49466`
+- status: `idle`
+- logs: 用户 prompt 后输出 `OK`
+
+结论：之前 `create_agent` 崩溃是因为自建 Node 镜像不符合 Paseo 官方容器运行模型；改用官方镜像后，容器化 Agent 创建已打通。
