@@ -316,7 +316,8 @@ query quotapilot_kill_switch:
 
 尝试通过 MCP `create_agent` 的 `settings.thinkingOptionId=""` 避免 Paseo 向 Pi RPC 传递 `--thinking`：
 
-- 测试前 MCP endpoint 已处于连接 reset 状态（前次 `create_agent` 导致 worker 重启后的不稳定窗口）
-- 未能进入 `create_agent` 调用阶段
+- 在全新稳定容器（`quotapilot-paseo:0.18.1-pi-stable`、Pi `1.7.0`、fresh volume）中复测
+- MCP `initialize`、`tools/list`、`create_workspace` 成功
+- `create_agent` 仍 `RemoteDisconnected`
 
-该方向仍值得在 daemon 稳定后复测，但本轮未产生新结论。
+结论：禁用 thinking 参数无法绕过 Paseo Pi provider 的 `create_agent` 崩溃。
