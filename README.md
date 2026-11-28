@@ -2,11 +2,13 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Flow counts credits, Colab counts compute units, and Antigravity has its own quota window. **QuotaPilot brings those readings into one local dashboard for Google AI Pro and Ultra users.** Give it a coding task and a budget to see which agent it would assign to each step.
+You’re halfway through a code review when your usual model runs low on weekly quota. Do you switch models or wait for the reset?
+
+QuotaPilot brings Google AI Pro and Ultra quota balances, reset times and model recommendations into one local dashboard. Give it a development task and a budget to see which agent it recommends for implementation, tests and review before work begins.
 
 ![Quota balances, reset times and model recommendations in the cockpit](docs/assets/cockpit-demo-en.gif)
 
-*Recorded on an earlier build. Available readings depend on the tools and accounts connected on your machine.*
+*Compare the remaining quotas and reset times, then look at the recommended model. This recording shows an earlier build. Available readings depend on your connected tools and accounts.*
 
 ## Try the planner
 
