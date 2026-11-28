@@ -492,6 +492,105 @@ def render_plan_section(plan: dict[str, Any] | None, t: dict[str, str], is_en: b
 """
 
 
+_DISPATCH_TEXT: dict[str, dict[str, str]] = {
+    "zh": {
+        "title": "半自动执行（默认干跑）",
+        "hint": "把上方编排预览转成发往 Paseo 的调用。默认只干跑（不创建任何 agent）；真跑需 FLEET_ROUTER_ENABLED=1、FLEET_AUTOPILOT_LEVEL=assisted|auto、FLEET_EXECUTOR_DRY_RUN=0 且受成本上限约束。合并 main 永远由人批准。",
+        "dry": "干跑派发",
+        "run": "真跑（需确认）",
+        "advance": "推进/验收",
+        "kill": "一键 Kill",
+        "release": "解除 Kill",
+        "no_plan": "请先生成编排预览。",
+        "blockers": "真跑当前被阻",
+        "open": "真跑闸门已开（仍需手动确认）",
+        "killed": "Kill 开关已开启",
+        "confirm": "确认真跑？将创建隔离 worktree 的 Paseo agent，受成本上限约束；合并 main 仍需你批准。",
+        "runs": "最近运行",
+    },
+    "en": {
+        "title": "Semi-auto execution (dry-run by default)",
+        "hint": "Turns the plan above into Paseo calls. Dry-run by default (creates no agent). A real run needs FLEET_ROUTER_ENABLED=1, FLEET_AUTOPILOT_LEVEL=assisted|auto, FLEET_EXECUTOR_DRY_RUN=0 and stays under the cost cap. Merging to main always needs a human.",
+        "dry": "Dry-run dispatch",
+        "run": "Real run (confirm)",
+        "advance": "Advance / verify",
+        "kill": "Kill switch",
+        "release": "Release kill",
+        "no_plan": "Generate a plan preview first.",
+        "blockers": "Real run currently blocked",
+        "open": "Real-run gates open (still needs explicit confirm)",
+        "killed": "Kill switch engaged",
+        "confirm": "Confirm real run? This creates isolated-worktree Paseo agents under the cost cap; merging to main still needs your approval.",
+        "runs": "Recent runs",
+    },
+}
+
+_DISPATCH_JS = """
+async function routePost(path, payload) {
+  payload.csrf = CSRF_TOKEN;
+  const resp = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await resp.json().catch(() => ({ ok: false, message: resp.statusText }));
+  const out = document.getElementById('dispatchOut');
+  if (out) out.textContent = JSON.stringify(data, null, 2);
+  showToast(data.message || data.error || (data.ok ? 'OK' : 'Error'), !!data.ok);
+  return data;
+}
+function dispatchDry() { routePost('/api/route/apply', { dry_run: true }); }
+function dispatchRun(msg) {
+  if (!window.confirm(msg)) return;
+  routePost('/api/route/apply', { dry_run: false, confirm: 'RUN' }).then(() => setTimeout(() => window.location.reload(), 600));
+}
+function dispatchAdvance(runId) { routePost('/api/route/advance', { run_id: runId }); }
+function dispatchKill() { routePost('/api/route/kill', {}).then(() => setTimeout(() => window.location.reload(), 600)); }
+function dispatchRelease() { routePost('/api/route/kill', { release: true }).then(() => setTimeout(() => window.location.reload(), 600)); }
+"""
+
+
+def render_dispatch_section(executor: dict[str, Any] | None, plan: dict[str, Any] | None, is_en: bool = False) -> str:
+    """Minimal executor panel: dry-run / real-run / advance / kill (CSRF attached by page JS)."""
+    e = html.escape
+    d = _DISPATCH_TEXT["en" if is_en else "zh"]
+    ex = executor or {}
+    blockers = [str(b) for b in (ex.get("real_run_blockers") or [])]
+    has_plan = bool(plan and plan.get("assignments"))
+    status_html = (
+        f'<div class="plan-warn"><strong>{e(d["blockers"])}</strong><ul>' + "".join(f"<li>{e(b)}</li>" for b in blockers) + "</ul></div>"
+        if blockers
+        else f'<div class="clear-strip"><span>{e(d["open"])}</span></div>'
+    )
+    if ex.get("kill_switch"):
+        status_html += f'<div class="plan-warn plan-bad">{e(d["killed"])}</div>'
+    run_btn = (
+        f'<button class="btn" type="button" onclick="dispatchRun({e(json.dumps(d["confirm"]), quote=True)})"'
+        f'{"" if has_plan and not blockers else " disabled"}>🚀 {e(d["run"])}</button>'
+    )
+    runs_html = ""
+    for r in ex.get("runs") or []:
+        rid = str(r.get("run_id", ""))
+        nodes = ", ".join(f"{k}:{v.get('state')}" for k, v in (r.get("nodes") or {}).items())
+        runs_html += (
+            f'<li><code>{e(rid)}</code> · {e(str(r.get("status", "")))} · ${float(r.get("spent_real_usd") or 0):.4f} · {e(nodes)} '
+            f'<button class="btn" type="button" onclick="dispatchAdvance({e(json.dumps(rid), quote=True)})">{e(d["advance"])}</button></li>'
+        )
+    runs_block = f'<div class="plan-sub">{e(d["runs"])}<ul>{runs_html}</ul></div>' if runs_html else ""
+    return f"""
+  <section class="section" id="dispatchSection">
+    <div class="section-head"><h2>🛫 {e(d['title'])}</h2></div>
+    <p class="plan-hint">{e(d['hint'])}</p>
+    {status_html}
+    <div class="actions" style="margin:8px 0">
+      <button class="btn primary" type="button" onclick="dispatchDry()"{'' if has_plan else ' disabled'}>🧪 {e(d['dry'])}</button>
+      {run_btn}
+      <button class="btn" type="button" onclick="dispatchKill()">⛔ {e(d['kill'])}</button>
+      <button class="btn" type="button" onclick="dispatchRelease()">♻️ {e(d['release'])}</button>
+    </div>
+    {'' if has_plan else f'<div class="plan-sub">{e(d["no_plan"])}</div>'}
+    {runs_block}
+    <pre id="dispatchOut" class="plan-sub" style="white-space:pre-wrap;max-height:320px;overflow:auto"></pre>
+  </section>
+"""
+
+
 def render_cockpit_page(
     *,
     runtime: RuntimeSecrets,
@@ -506,6 +605,7 @@ def render_cockpit_page(
     lens: dict[str, Any] | None = None,
     capabilities: dict[str, Any] | None = None,
     plan: dict[str, Any] | None = None,
+    executor: dict[str, Any] | None = None,
     msg: str = "",
     ok_flag: str = "",
     privacy: bool = False,
@@ -954,6 +1054,7 @@ def render_cockpit_page(
     )
 
     plan_section = render_plan_section(plan, t, is_en)
+    dispatch_section = render_dispatch_section(executor, plan, is_en)
 
     return f"""<!doctype html>
 <html lang="{ 'en' if is_en else 'zh-CN' }" data-theme="dark">
@@ -1326,6 +1427,7 @@ def render_cockpit_page(
   {banner_html}
   {routing_html}
   {plan_section}
+  {dispatch_section}
 
   <section class="section">
     <div class="section-head">
@@ -1561,7 +1663,7 @@ function copyModelId(text) {{
   _writeClipboard(text, () => showToast(COPIED_LABEL + ': ' + text, true));
 }}
 {_PLAN_JS}
-document.querySelectorAll('form[data-async="1"]').forEach((form) => {{
+{_DISPATCH_JS}document.querySelectorAll('form[data-async="1"]').forEach((form) => {{
   form.addEventListener('submit', async (ev) => {{
     ev.preventDefault();
     recordStarEngagement();

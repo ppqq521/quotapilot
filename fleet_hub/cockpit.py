@@ -141,8 +141,17 @@ class CockpitServer:
                     "/api/wakeup",
                     "/api/rebalance",
                     "/api/github-star-dismiss",
+                    "/api/route/apply",
+                    "/api/route/advance",
+                    "/api/route/kill",
                 ):
                     self._redirect("/", code=302)
+                    return
+
+                if parsed.path == "/api/route/status":
+                    from .executor import executor_status
+
+                    self._send_json(200, {"ok": True, **executor_status(cockpit.db, load_secrets())})
                     return
 
                 if parsed.path == "/api/health":
@@ -265,6 +274,9 @@ class CockpitServer:
                     "/api/rebalance",
                     "/api/research",
                     "/api/plan",
+                    "/api/route/apply",
+                    "/api/route/advance",
+                    "/api/route/kill",
                 ):
                     cockpit.db.increment_meta_int("cockpit_user_ops")
 
@@ -459,6 +471,74 @@ class CockpitServer:
                         self._redirect(_home_redirect_url("1" if res.ok else "0", res.message))
                     return
 
+                if parsed.path == "/api/route/apply":
+                    from . import executor as ex
+
+                    def _truthy(v: Any) -> bool:
+                        return str(v).strip().lower() in ("1", "true", "yes", "on")
+
+                    # Dry-run unless the caller *explicitly* asks for a real run.
+                    real = ("dry_run" in form and not _truthy(form.get("dry_run"))) or _truthy(form.get("run"))
+                    runtime = load_secrets()
+                    if real and str(form.get("confirm") or "") != "RUN":
+                        self._send_json(400, {"ok": False, "error": "confirm_required",
+                                              "message": "真跑需要显式确认（confirm=RUN）", "executed": False})
+                        return
+                    try:
+                        budget = float(form["budget"]) if str(form.get("budget") or "").strip() else None
+                        per_task = float(form["per_task_budget"]) if str(form.get("per_task_budget") or "").strip() else None
+                        if (budget is not None and budget < 0) or (per_task is not None and per_task < 0):
+                            raise ValueError("budget must be >= 0")
+                    except (TypeError, ValueError) as exc:
+                        self._send_json(400, {"ok": False, "error": "invalid_budget", "message": str(exc)})
+                        return
+                    goal = str(form.get("goal") or "").strip()
+                    try:
+                        if goal:  # never accept client-supplied assignments: re-plan or reuse the server's last plan
+                            plan_dict = build_plan(
+                                goal=goal, project=str(form.get("project") or "").strip(), db=cockpit.db,
+                                ai_hub=cockpit.ai_hub, secrets=runtime, cost_cap_usd=budget, per_task_cap_usd=per_task,
+                            ).to_dict()
+                        else:
+                            plan_dict = load_last_plan(cockpit.db)
+                        if not plan_dict:
+                            self._send_json(404, {"ok": False, "error": "no_plan", "message": "请先生成编排预览", "executed": False})
+                            return
+                        res = ex.dispatch(plan_dict, db=cockpit.db, ai_hub=cockpit.ai_hub, secrets=runtime,
+                                          dry_run=not real, cost_cap_usd=budget, per_task_cap_usd=per_task)
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": "dispatch_failed", "message": str(exc)[:400], "executed": False})
+                        return
+                    cockpit.db.add_event("executor", "DISPATCH_RUN" if real else "DISPATCH_DRYRUN",
+                                         f"{res.get('goal', '')[:100]} | ok={res.get('ok')} | calls={len(res.get('calls') or [])}")
+                    self._send_json(200 if res.get("ok") else 400, res)
+                    return
+
+                if parsed.path == "/api/route/advance":
+                    from . import executor as ex
+
+                    try:
+                        run = ex.advance_run(cockpit.db, str(form.get("run_id") or ""), secrets=load_secrets(), ai_hub=cockpit.ai_hub)
+                    except KeyError:
+                        self._send_json(404, {"ok": False, "error": "unknown_run"})
+                        return
+                    except Exception as exc:
+                        self._send_json(400, {"ok": False, "error": "advance_failed", "message": str(exc)[:400]})
+                        return
+                    render_approval_center(cockpit.db, cockpit.ai_hub, load_secrets())
+                    self._send_json(200, {"ok": True, "message": f"{run['run_id']}: {run['status']}", "run": ex.run_summary(run)})
+                    return
+
+                if parsed.path == "/api/route/kill":
+                    from . import executor as ex
+
+                    if str(form.get("release") or "").strip().lower() in ("1", "true", "yes", "on"):
+                        self._send_json(200, ex.release_kill(cockpit.db))
+                    else:
+                        res = ex.engage_kill(cockpit.db, secrets=load_secrets(), hard=str(form.get("hard") or "") in ("1", "true"))
+                        self._send_json(200 if res["ok"] else 500, res)
+                    return
+
                 if parsed.path == "/api/research":
                     from .deep_research import run_research
 
@@ -557,6 +637,12 @@ class CockpitServer:
         snap = collect_cockpit_snapshot(self.db, self.ai_hub, privacy=use_privacy)
         repos = list(resolve_repo_map(self.ai_hub).values())
         plan = load_last_plan(self.db)
+        from .executor import executor_status
+
+        try:
+            executor = executor_status(self.db, runtime)
+        except Exception:
+            executor = None
         return render_cockpit_page(
             runtime=runtime,
             csrf_token=csrf_token,
@@ -570,6 +656,7 @@ class CockpitServer:
             capabilities=snap.get("capabilities"),
             repos=repos,
             plan=plan,
+            executor=executor,
             msg=msg,
             ok_flag=ok_flag,
             privacy=use_privacy,

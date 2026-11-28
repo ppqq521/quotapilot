@@ -1,0 +1,122 @@
+"""Phase B unit tests: executor dry-run/gates/kill + verifier scope/classify.
+
+Deterministic and offline: no real Paseo agent is ever created and no subprocess
+network calls are made.
+"""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fleet_hub import executor as ex
+from fleet_hub import verifier as vf
+from fleet_hub.config import RuntimeSecrets
+from fleet_hub.db import FleetDB
+
+
+def _assign(**over):
+    a = {
+        "node_id": "W2",
+        "type": "implement",
+        "difficulty": 3,
+        "title": "impl OAuth",
+        "provider": "antigravity",
+        "model": "claude-sonnet-5-5",
+        "harness": "antigravity",
+        "pool": "agy_claude_5h",
+        "real_cost_usd": 0.10,
+        "feasible": True,
+        "mode": "default",
+        "depends_on": [],
+        "allowed_files": ["fleet_hub/auth.py"],
+        "acceptance": ["python -m unittest discover -s tests"],
+    }
+    a.update(over)
+    return a
+
+
+class TestExecutorDryRun(unittest.TestCase):
+    def _plan(self):
+        return {
+            "ok": True,
+            "goal": "add OAuth with tests",
+            "project": "quotapilot",
+            "assignments": [_assign()],
+            "waves": [["W2"]],
+            "router_config": {"cost_cap_usd": 3.0, "per_task_cap_usd": 0.5},
+        }
+
+    def test_build_call_shape(self):
+        c = ex.build_call("goal", _assign(), run_id="run-abcdef123456", repo="/tmp/repo")
+        self.assertEqual(c.provider, "antigravity")
+        self.assertEqual(c.model, "claude-sonnet-5-5")
+        self.assertTrue(c.branch.startswith("bot/"))
+        self.assertIn("paseo", c.argv)
+        self.assertIn("--no-wait", c.argv)
+        tools = [m["tool"] for m in c.mcp]
+        self.assertIn("create_agent", tools)
+        self.assertTrue(c.to_dict()["notifyOnFinish"])
+        # never auto-grant bypass/yolo permissions
+        self.assertNotIn("bypass", " ".join(c.argv).lower())
+
+    def test_dispatch_dry_run_creates_no_agent(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = FleetDB(Path(td) / "t.sqlite")
+            res = ex.dispatch(self._plan(), db=db, secrets=RuntimeSecrets(), dry_run=True, repo_path=td)
+            self.assertTrue(res["dry_run"])
+            self.assertFalse(res["executed"])
+            self.assertEqual(len(res["calls"]), 1)
+            self.assertIn("干跑", res["message"])
+            # nothing persisted as a running agent
+            self.assertEqual(ex.list_runs(db), [])
+
+    def test_cost_gate_blocks_over_cap(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = FleetDB(Path(td) / "t.sqlite")
+            plan = self._plan()
+            plan["router_config"] = {"cost_cap_usd": 0.01, "per_task_cap_usd": 0.01}
+            res = ex.dispatch(plan, db=db, secrets=RuntimeSecrets(), dry_run=True, repo_path=td)
+            self.assertTrue(res["cost_problems"])
+
+    def test_guard_blocks_claude_tunnel(self):
+        probs = ex.guard_assignment(
+            _assign(provider="claude", model="claude-sonnet-5-5", feasible=True), RuntimeSecrets()
+        )
+        joined = " ".join(probs).lower()
+        self.assertTrue("claude" in joined or "排除" in " ".join(probs))
+
+    def test_real_run_blocked_by_default(self):
+        blockers = ex.real_run_blockers(RuntimeSecrets())
+        joined = " ".join(blockers)
+        self.assertIn("FLEET_ROUTER_ENABLED", joined)
+        self.assertIn("EXECUTOR_DRY_RUN", joined)
+
+    def test_kill_switch_blocks_and_releases(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = FleetDB(Path(td) / "t.sqlite")
+            self.assertFalse(ex.kill_engaged(db))
+            ex.engage_kill(db, client=object())  # dummy client; no running agents
+            self.assertTrue(ex.kill_engaged(db))
+            self.assertIn("kill", " ".join(ex.real_run_blockers(RuntimeSecrets(), db)).lower())
+            ex.release_kill(db)
+            self.assertFalse(ex.kill_engaged(db))
+
+
+class TestVerifier(unittest.TestCase):
+    def test_classify_safe_vs_unsafe(self):
+        self.assertEqual(
+            vf.classify_acceptance("python -m unittest discover -s tests"),
+            ["python", "-m", "unittest", "discover", "-s", "tests"],
+        )
+        self.assertIsNone(vf.classify_acceptance("echo hi; rm -rf /"))
+        self.assertIsNone(vf.classify_acceptance("运行测试"))
+
+    def test_check_scope(self):
+        self.assertEqual(vf.check_scope(["fleet_hub/a.py"], ["fleet_hub/*"], False), [])
+        self.assertTrue(vf.check_scope(["secret.py"], ["fleet_hub/*"], False))
+        self.assertTrue(vf.check_scope(["x.py"], [], True))  # read-only task modified files
+
+
+if __name__ == "__main__":
+    unittest.main()

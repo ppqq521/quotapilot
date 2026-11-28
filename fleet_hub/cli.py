@@ -287,6 +287,75 @@ def cmd_plan(args: argparse.Namespace) -> int:
     return 0 if res.ok else 1
 
 
+def cmd_dispatch(args: argparse.Namespace) -> int:
+    """Phase B: dispatch a plan to Paseo.  DRY-RUN by default; ``--run`` is the only way to execute."""
+    from fleet_hub import executor as ex
+    from fleet_hub.planner import build_plan, load_last_plan
+
+    db = FleetDB()
+    secrets = load_secrets()
+    as_json = getattr(args, "json", False)
+
+    def emit(payload: dict, text: str) -> None:
+        print(json.dumps(payload, ensure_ascii=False, indent=2) if as_json else text)
+
+    if args.kill:
+        res = ex.engage_kill(db, secrets=secrets, hard=args.hard)
+        emit(res, res["message"])
+        return 0 if res["ok"] else 1
+    if args.release_kill:
+        res = ex.release_kill(db)
+        emit(res, res["message"])
+        return 0
+    if args.status:
+        st = ex.executor_status(db, secrets)
+        lines = [f"kill 开关: {'ON' if st['kill_switch'] else 'off'} · 默认干跑: {st['executor_dry_run']}"]
+        lines += [f"  真跑被阻: {b}" for b in st["real_run_blockers"]]
+        lines += [f"  {r['run_id']} [{r['status']}] ${r['spent_real_usd']:.4f} " + ", ".join(f"{k}:{v['state']}" for k, v in r["nodes"].items()) for r in st["runs"]]
+        emit(st, "\n".join(lines))
+        return 0
+    if args.advance:
+        try:
+            run = ex.advance_run(db, args.advance, secrets=secrets, ai_hub=detect_ai_hub())
+        except KeyError:
+            print(f"未知运行 {args.advance}", file=sys.stderr)
+            return 2
+        summary = ex.run_summary(run)
+        emit(summary, f"{run['run_id']} -> {run['status']}\n" + "\n".join(f"  {k}: {v['state']} {v['note']}" for k, v in summary["nodes"].items()))
+        return 0 if run["status"] != "failed" else 1
+
+    if args.plan_file:
+        try:
+            plan = json.loads(Path(args.plan_file).expanduser().read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"无法读取 --plan-file：{exc}", file=sys.stderr)
+            return 2
+    elif (args.goal or "").strip():
+        plan = build_plan(
+            goal=args.goal.strip(), project=args.project or "", db=db, ai_hub=detect_ai_hub(), secrets=secrets,
+            pools=[] if args.offline else None, cost_cap_usd=args.budget, per_task_cap_usd=args.per_task_budget,
+        ).to_dict()
+    else:
+        plan = load_last_plan(db)
+        if not plan:
+            print("没有可派发的计划：先 `pro plan \"<goal>\"`，或传入目标 / --plan-file", file=sys.stderr)
+            return 2
+
+    res = ex.dispatch(
+        plan, db=db, ai_hub=detect_ai_hub(), secrets=secrets, dry_run=not args.run, repo_path=args.repo or None,
+        cost_cap_usd=args.budget, per_task_cap_usd=args.per_task_budget, wait=args.wait,
+        wait_timeout=args.wait_timeout,
+    )
+    lines = [res.get("message", "")]
+    for c in res["calls"]:
+        lines.append(f"  [{c['node_id']}] {c['provider']}/{c['model']} · branch {c['branch']} · base {c['base']} · RealCost ${c['real_cost_usd']:.4f}")
+        lines.append("      $ " + " ".join(a if " " not in a and len(a) < 60 else repr(a[:50] + "…") for a in c["argv"][:-1]) + " <prompt>")
+    for key in ("problems", "cost_problems", "warnings"):
+        lines += [f"  ! {x}" for x in res.get(key) or []]
+    emit(res, "\n".join(lines))
+    return 0 if res.get("ok") else 1
+
+
 def cmd_research(args: argparse.Namespace) -> int:
     from fleet_hub.deep_research import run_research
 
@@ -454,6 +523,25 @@ def main() -> int:
     p_plan.add_argument("--no-save", action="store_true", dest="no_save", help="Do not persist the plan for the cockpit")
     p_plan.add_argument("--json", action="store_true")
     p_plan.set_defaults(func=cmd_plan)
+
+    p_disp = sub.add_parser("dispatch", help="Dispatch the plan to Paseo (DRY-RUN by default; --run executes; never merges main)")
+    p_disp.add_argument("goal", nargs="?", default="", help="Goal to plan+dispatch (default: reuse last saved plan)")
+    p_disp.add_argument("--plan-file", default="", dest="plan_file", help="Path to a plan JSON (output of `pro plan --json`)")
+    p_disp.add_argument("--project", default="")
+    p_disp.add_argument("--repo", default="", help="Repo path for worktrees (default: registry lookup, else cwd)")
+    p_disp.add_argument("--budget", type=float, default=None, help="Total cost cap in USD (RealCost)")
+    p_disp.add_argument("--per-task-budget", type=float, default=None, dest="per_task_budget")
+    p_disp.add_argument("--offline", action="store_true")
+    p_disp.add_argument("--run", action="store_true", help="REAL run (also needs FLEET_ROUTER_ENABLED=1, AUTOPILOT assisted|auto, FLEET_EXECUTOR_DRY_RUN=0)")
+    p_disp.add_argument("--wait", action="store_true", help="Block until the run finishes (poll + verify)")
+    p_disp.add_argument("--wait-timeout", type=float, default=1800.0, dest="wait_timeout")
+    p_disp.add_argument("--advance", default="", metavar="RUN_ID", help="Finalize finished agents / launch next wave")
+    p_disp.add_argument("--status", action="store_true", help="Show kill switch, gates and recent runs")
+    p_disp.add_argument("--kill", action="store_true", help="Kill switch: stop all running agents and block new dispatch")
+    p_disp.add_argument("--hard", action="store_true", help="With --kill: delete agents instead of just stopping them")
+    p_disp.add_argument("--release-kill", action="store_true", dest="release_kill")
+    p_disp.add_argument("--json", action="store_true")
+    p_disp.set_defaults(func=cmd_dispatch)
 
     p_maus = sub.add_parser("maus", help="Manage optional OpenMausBot service, team injection, and pairing")
     p_maus.add_argument("action", choices=["install", "status", "restart", "uninstall", "apply-team", "pair"])
