@@ -1,7 +1,7 @@
 # Linux 部署验证记录（WSL Ubuntu 24.04）
 
 - 日期：2026-11-28
-- 目标机：`DESKTOP-S6BEMDV` / WSL2 `Ubuntu-24.04`
+- 目标机：`<HOSTNAME>` / WSL2 `Ubuntu-24.04`
 - Linux 内核：`6.18.58.1-microsoft-standard-WSL2 x86_64`
 - QuotaPilot wheel：`quotapilot-2.4.0-py3-none-any.whl`
 
@@ -96,7 +96,7 @@ pro sandbox --json
 ## 5. 干净安装
 
 ```text
-/home/allen/qp-venv/lib/python3.12/site-packages/fleet_hub/__init__.py
+/<venv>/lib/python3.12/site-packages/fleet_hub/__init__.py
 2.4.0
 ```
 
@@ -152,7 +152,7 @@ paseo status -> pi: available=true
 
 ## 10. 容器内 Magpie 免费模型权限与直连测试
 
-容器 Pi 使用 `MAGPIE_GATEWAY_KEY_MAC` 时，gateway 允许的模型范围为 `workbuddy/*`、`raccoon/*`、`group/workbuddy`。  
+容器 Pi 使用 `<MAGPIE_KEY_ENV>` 时，gateway 允许的模型范围为 `workbuddy/*`、`raccoon/*`、`group/workbuddy`。  
 `opencode-go/hy4-flash-free` 会返回 403 `permission_error`。
 
 容器内直连可用模型：
