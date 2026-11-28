@@ -4,6 +4,13 @@
 > 目标：把当前「本地可演示、功能骨架完整、默认安全」的 QuotaPilot，做成可对外发布的 **QuotaPilot v1.0 GA**。  
 > 原则：不为了上线关闭安全默认。自动化默认仍是 `suggest / dry-run / sandbox`，合并 `main` 的权限永远留给人。
 
+## 实施进度
+
+- W1 完成：`14f5bbb`（计划/审核）、`dae9d8e`（版本、CI、状态同步、W1 边界核查）
+- W2 进行中：已新增 `fleet_hub/sandbox.py::execute_sandbox()` 强制执行适配器与 4 项测试（121 项全绿）；**尚未接入 executor / verifier 真跑路径，GA 仍为 No-Go**
+
+---
+
 ## 修订要点（相对初版）
 
 | 项 | 修订 |

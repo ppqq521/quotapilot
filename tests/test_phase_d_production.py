@@ -8,6 +8,7 @@ import unittest
 from argparse import Namespace
 from contextlib import redirect_stdout
 from pathlib import Path
+from subprocess import CompletedProcess
 from urllib.request import urlopen
 from unittest.mock import Mock, patch
 
@@ -19,7 +20,7 @@ from fleet_hub.config import RuntimeSecrets
 from fleet_hub.db import FleetDB
 from fleet_hub.notifier import notify_event
 from fleet_hub.planner import build_plan, persist_plan
-from fleet_hub.sandbox import preview_sandbox
+from fleet_hub.sandbox import execute_sandbox, preview_sandbox
 from fleet_hub.taskgraph import TaskGraph, TaskNode
 
 
@@ -83,6 +84,71 @@ class TestSandbox(unittest.TestCase):
         for backend in ("e2b", "microvm"):
             with self.assertRaises(NotImplementedError):
                 preview_sandbox("image", ["true"], backend=backend)
+
+    def test_execute_dry_run_never_invokes_runner(self) -> None:
+        calls: list[object] = []
+
+        def runner(argv, child_env, timeout):
+            calls.append(argv)
+            return CompletedProcess(argv, 0, "should-not-run", "")
+
+        result = execute_sandbox("image", ["true"], env={}, dry_run=True, runner=runner)
+        self.assertTrue(result.ok)
+        self.assertFalse(result.executed)
+        self.assertEqual(calls, [])
+        self.assertIn("--network=none", result.argv)
+
+    def test_execute_rejects_policy_violations_before_running(self) -> None:
+        def runner(argv, child_env, timeout):
+            self.fail("runner must not be called for invalid policy")
+
+        result = execute_sandbox("image", ["true"], mcp=["extra"], env={}, dry_run=False, runner=runner)
+        self.assertFalse(result.ok)
+        self.assertFalse(result.executed)
+        self.assertTrue(any("MCP is not allowlisted" in v for v in result.violations))
+
+    def test_execute_rejects_network_egress_until_controlled_backend_exists(self) -> None:
+        def runner(argv, child_env, timeout):
+            self.fail("runner must not be called when egress backend is unavailable")
+
+        result = execute_sandbox(
+            "image",
+            ["true"],
+            allowed_domains=["api.example.org"],
+            destinations={"api.example.org": ["8.8.8.8"]},
+            env={},
+            dry_run=False,
+            runner=runner,
+        )
+        self.assertFalse(result.ok)
+        self.assertFalse(result.executed)
+        self.assertTrue(any("controlled egress" in v for v in result.violations))
+
+    def test_execute_scrubs_env_and_uses_injected_runner(self) -> None:
+        captured: dict[str, object] = {}
+
+        def runner(argv, child_env, timeout):
+            captured["argv"] = argv
+            captured["env"] = child_env
+            captured["timeout"] = timeout
+            return CompletedProcess(argv, 0, "ok", "")
+
+        result = execute_sandbox(
+            "image",
+            ["true"],
+            env={"OPENAI_API_KEY": "secret", "PATH": "/bin"},
+            dry_run=False,
+            runner=runner,
+            timeout=7.5,
+        )
+        self.assertTrue(result.ok)
+        self.assertTrue(result.executed)
+        self.assertEqual(result.stdout, "ok")
+        child_env = captured["env"]
+        assert isinstance(child_env, dict)
+        self.assertNotIn("OPENAI_API_KEY", child_env)
+        self.assertEqual(child_env.get("PATH"), "/bin")
+        self.assertEqual(captured["timeout"], 7.5)
 
 
 class TestProduction(unittest.TestCase):

@@ -1,17 +1,35 @@
-"""Preview isolation for high-autonomy tasks without invoking a container runtime."""
+"""Preview and enforce isolation for high-autonomy tasks."""
 
 from __future__ import annotations
 
 import ipaddress
 import os
 import re
-from collections.abc import Collection, Mapping, Sequence
+import subprocess
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from .config import scrub_env
 
 METADATA_NETWORK = ipaddress.ip_network("169.254.0.0/16")
 _DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+SandboxRunner = Callable[[tuple[str, ...], dict[str, str], float], subprocess.CompletedProcess[str]]
+
+
+@dataclass(frozen=True)
+class SandboxResult:
+    """Outcome of a dry-run preview or an enforced sandbox execution."""
+
+    ok: bool
+    executed: bool
+    argv: tuple[str, ...]
+    returncode: int | None = None
+    stdout: str = ""
+    stderr: str = ""
+    violations: tuple[str, ...] = ()
+    removed_env_keys: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -92,3 +110,93 @@ def preview_sandbox(
             "--user=65534:65534", "--", image, *command)
     return SandboxPreview(backend, argv, tuple(sorted(domains)), network_allowed,
                           tuple(violations), tuple(removed))
+
+
+def execute_sandbox(
+    image: str,
+    command: Sequence[str],
+    *,
+    backend: str = "docker",
+    allowed_domains: Collection[str] = (),
+    destinations: Mapping[str, Sequence[str]] | None = None,
+    mcp: Collection[str] = (),
+    allowed_mcp: Collection[str] = (),
+    plugins: Collection[str] = (),
+    allowed_plugins: Collection[str] = (),
+    env: Mapping[str, str] | None = None,
+    dry_run: bool = True,
+    runner: SandboxRunner | None = None,
+    timeout: float = 120.0,
+) -> SandboxResult:
+    """Validate policy, then optionally execute the container command.
+
+    Network egress is deny-by-default. Until a controlled egress backend is
+    implemented, a policy that requests network access is rejected instead of
+    silently falling back to host networking.
+    """
+    preview = preview_sandbox(
+        image,
+        command,
+        backend=backend,
+        allowed_domains=allowed_domains,
+        destinations=destinations,
+        mcp=mcp,
+        allowed_mcp=allowed_mcp,
+        plugins=plugins,
+        allowed_plugins=allowed_plugins,
+        env=env,
+        dry_run=True,
+    )
+    violations = list(preview.violations)
+    if not dry_run and preview.network_allowed:
+        violations.append("network egress backend unavailable; controlled egress is required before execution")
+
+    if violations:
+        return SandboxResult(
+            ok=False,
+            executed=False,
+            argv=preview.argv,
+            violations=tuple(violations),
+            removed_env_keys=preview.removed_env_keys,
+        )
+    if dry_run:
+        return SandboxResult(
+            ok=True,
+            executed=False,
+            argv=preview.argv,
+            removed_env_keys=preview.removed_env_keys,
+        )
+
+    source_env = dict(os.environ if env is None else env)
+    safe_env = scrub_env(source_env)
+    invoke: SandboxRunner = runner or (
+        lambda argv, child_env, child_timeout: subprocess.run(
+            argv,
+            env=child_env,
+            capture_output=True,
+            text=True,
+            timeout=child_timeout,
+            check=False,
+        )
+    )
+    try:
+        proc = invoke(preview.argv, safe_env, timeout)
+    except Exception as exc:  # noqa: BLE001 - runner errors must fail closed
+        return SandboxResult(
+            ok=False,
+            executed=True,
+            argv=preview.argv,
+            stderr=f"{type(exc).__name__}: {exc}",
+            violations=(f"sandbox runner failed: {type(exc).__name__}",),
+            removed_env_keys=preview.removed_env_keys,
+        )
+
+    return SandboxResult(
+        ok=proc.returncode == 0,
+        executed=True,
+        argv=preview.argv,
+        returncode=proc.returncode,
+        stdout=str(proc.stdout or ""),
+        stderr=str(proc.stderr or ""),
+        removed_env_keys=preview.removed_env_keys,
+    )
