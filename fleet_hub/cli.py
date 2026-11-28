@@ -20,6 +20,7 @@ from fleet_hub.mausbot_bridge import (
     rebalance_openmausbot_models,
 )
 from fleet_hub.notifier import send_test_message
+from fleet_hub.release_gate import evaluate_release_gate, render_release_gate
 from fleet_hub.sandbox_verify import verify_sandbox_environment
 from fleet_hub.service_manager import init_workspace, manage_service
 from fleet_hub.telemetry import collect_cockpit_snapshot, invalidate_telemetry_cache, sync_gcp_credits_live
@@ -191,6 +192,15 @@ def cmd_sandbox(args: argparse.Namespace) -> int:
         for check in result["checks"]:
             print(f"  [{'ok' if check['ok'] else 'FAIL'}] {check['name']}: {check['detail']}")
         print(f"  note: {result['note']}")
+    return 0 if result["ok"] else 1
+
+
+def cmd_release_gate(args: argparse.Namespace) -> int:
+    result = evaluate_release_gate()
+    if getattr(args, "json", False):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(render_release_gate(result))
     return 0 if result["ok"] else 1
 
 
@@ -505,6 +515,10 @@ def main() -> int:
     p_sandbox = sub.add_parser("sandbox", help="Verify enforced sandbox prerequisites (image, Docker, containerized Paseo endpoint)")
     p_sandbox.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     p_sandbox.set_defaults(func=cmd_sandbox)
+
+    p_gate = sub.add_parser("release-gate", help="Run the local v1.0 GA release gate")
+    p_gate.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_gate.set_defaults(func=cmd_release_gate)
 
     p_wake = sub.add_parser("wakeup", help="Warm up Antigravity 5h rolling quota window")
     p_wake.set_defaults(func=cmd_wakeup)

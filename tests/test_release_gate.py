@@ -1,0 +1,63 @@
+"""Release gate checks."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import patch
+
+from fleet_hub import release_gate
+
+
+class TestReleaseGate(unittest.TestCase):
+    def _repo(self, root: Path) -> None:
+        (root / "pyproject.toml").write_text('[project]\nversion = "2.4.0"\n', encoding="utf-8")
+        for name in ("README.md", "CREDITS.md", "LICENSE"):
+            (root / name).write_text("x", encoding="utf-8")
+        (root / "docs").mkdir()
+        for name in ("RELEASE-PLAN.md", "RELEASE-ARTIFACTS.md", "RELEASE-SMOKE.md"):
+            (root / "docs" / name).write_text("x", encoding="utf-8")
+
+    def test_gate_go_when_local_checks_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._repo(root)
+            sandbox = {"ok": True, "checks": [{"name": "sandbox_image_configured", "ok": True}]}
+            with patch("fleet_hub.release_gate.verify_sandbox_environment", return_value=sandbox), patch(
+                "fleet_hub.release_gate.subprocess.run",
+                return_value=CompletedProcess(["git"], 0, "", ""),
+            ):
+                result = release_gate.evaluate_release_gate(
+                    repo_root=root,
+                    metric_fetcher=lambda url, timeout: "quotapilot_kill_switch 0\n",
+                )
+            self.assertTrue(result["ok"], result)
+            self.assertIn("Release gate: GO", release_gate.render_release_gate(result))
+
+    def test_gate_no_go_when_version_docs_sandbox_or_metrics_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._repo(root)
+            (root / "pyproject.toml").write_text('[project]\nversion = "2.3.0"\n', encoding="utf-8")
+            (root / "docs" / "RELEASE-SMOKE.md").unlink()
+            sandbox = {"ok": False, "checks": [{"name": "sandbox_image_configured", "ok": False}]}
+            with patch("fleet_hub.release_gate.verify_sandbox_environment", return_value=sandbox), patch(
+                "fleet_hub.release_gate.subprocess.run",
+                return_value=CompletedProcess(["git"], 0, " M x\n", ""),
+            ):
+                result = release_gate.evaluate_release_gate(
+                    repo_root=root,
+                    metric_fetcher=lambda url, timeout: "no metrics",
+                )
+            self.assertFalse(result["ok"])
+            self.assertIn("package_version", result["blocking_failures"])
+            self.assertIn("release_docs", result["blocking_failures"])
+            self.assertIn("sandbox_preflight", result["blocking_failures"])
+            self.assertIn("metrics_scrape", result["blocking_failures"])
+            self.assertIn("git_clean", result["blocking_failures"])
+
+
+if __name__ == "__main__":
+    unittest.main()
