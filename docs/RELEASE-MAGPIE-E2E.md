@@ -36,3 +36,21 @@ def greet(name):
 ## 说明
 
 本次是模型/流水线端到端验证，使用宿主机 Paseo（不是容器化 Paseo），因此不构成 GA 的沙箱运行时证据。容器化 Paseo + Pi provider 仍待完成 daemon 生命周期问题。
+
+## 3 个项目批次
+
+| 项目 | Run ID | Agent ID | 已验证 SHA | 合并 SHA | 结果 |
+|---|---|---|---|---|---|
+| 1 | `run-2611281623-86ed` | `b7ff4b37-086d-44f7-b9bb-55d9334044ca` | `7b2dd12d` | `d22939ad` | 通过 |
+| 2 | `run-2611281644-05b4` | `3599af35-1f99-44c5-93d7-b8a69967a8c8` | `6710e901` | `8b306ac2` | 通过 |
+| 3 | `run-2611281645-a72f` | `f98c8301-5268-4e57-b7d4-52d33e5fea3d` | `d479791d` | `2045d088` | 通过 |
+
+三个项目均完成：
+
+1. `pro plan`（Pi/Magpie 免费模型）
+2. `pro dispatch --run`
+3. Agent 修改 worktree
+4. verifier 运行 unittest 通过
+5. 人工按固定 SHA 审批合并
+
+说明：本批次使用宿主机 Paseo，`FLEET_SANDBOX_REQUIRED=0` 仅用于免费模型链路验证；不构成 GA 沙箱运行时证据。
