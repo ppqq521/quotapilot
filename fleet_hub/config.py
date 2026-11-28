@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -91,6 +92,29 @@ PLAYWRIGHT_BROWSERS_DIR = os.environ.get(
     "PLAYWRIGHT_BROWSERS_PATH",
     str(_default_playwright_dir),
 )
+
+
+_ENV_CONFLICT_RE = re.compile(r"(_API_KEY|_AUTH_TOKEN|OAUTH.*TOKEN)$", re.IGNORECASE)
+_ENV_CONFLICT_EXACT = frozenset({"ANTHROPIC_BASE_URL"})  # the fake-claude (deepseek) tunnel
+
+
+def scrub_env(env: "os._Environ[str] | dict[str, str]", keep: "tuple[str, ...] | list[str] | set[str] | frozenset[str]" = ()) -> dict[str, str]:
+    """Copy ``env`` without credentials that would override subscription auth.
+
+    Drops every ``*_API_KEY`` / ``*_AUTH_TOKEN`` / ``*OAUTH*TOKEN`` and ``ANTHROPIC_BASE_URL``
+    unless explicitly allow-listed via ``keep`` (``FLEET_EXECUTOR_KEEP_ENV``).  Subscription
+    OAuth is never forwarded to third-party tooling.
+    """
+    keep_set = {k.strip() for k in keep if k and k.strip()}
+    out: dict[str, str] = {}
+    for key, value in env.items():
+        if key in keep_set:
+            out[key] = value
+        elif key in _ENV_CONFLICT_EXACT or _ENV_CONFLICT_RE.search(key):
+            continue
+        else:
+            out[key] = value
+    return out
 
 
 def wrap_cmd(cmd: list[str]) -> list[str]:
@@ -184,6 +208,13 @@ class RuntimeSecrets:
     cost_caps: str = "per_task=0.50,total=3.00"
     profile_map: str = ""
     router_exclude_providers: str = "claude"
+    # Phase B executor: dry-run unless FLEET_EXECUTOR_DRY_RUN=0 *and* the caller passes --run.
+    executor_dry_run: bool = True
+    kill_switch: bool = False
+    verify_max_rounds: int = 3
+    verify_timeout_sec: int = 600
+    executor_keep_env: str = ""
+    executor_max_agents: int = 8
 
     @property
     def plan_label(self) -> str:
@@ -313,6 +344,12 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         cost_caps=_get("FLEET_COST_CAPS", "per_task=0.50,total=3.00") or "per_task=0.50,total=3.00",
         profile_map=_get("FLEET_PROFILE_MAP"),
         router_exclude_providers=_get("FLEET_ROUTER_EXCLUDE_PROVIDERS", "claude") or "claude",
+        executor_dry_run=_bool("FLEET_EXECUTOR_DRY_RUN", True),
+        kill_switch=_bool("FLEET_KILL_SWITCH", False),
+        verify_max_rounds=max(1, _int("FLEET_VERIFY_MAX_ROUNDS", 3)),
+        verify_timeout_sec=max(10, _int("FLEET_VERIFY_TIMEOUT_SEC", 600)),
+        executor_keep_env=_get("FLEET_EXECUTOR_KEEP_ENV"),
+        executor_max_agents=max(1, _int("FLEET_EXECUTOR_MAX_AGENTS", 8)),
     )
 
 

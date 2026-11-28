@@ -330,7 +330,7 @@ def build_plan(
     if autopilot not in AUTOPILOT_LEVELS:
         autopilot = "suggest"
     if autopilot != "suggest":
-        warnings.append("Phase A 仅支持 suggest：assisted/auto 的执行器尚未实现，本次仍只出计划。")
+        warnings.append("planner 只出计划；assisted/auto 下请用 `pro dispatch --run` 或驾驶舱显式派发（默认干跑）。")
     if not bool(getattr(secrets, "router_enabled", False)):
         warnings.append("FLEET_ROUTER_ENABLED=0：本次为手动预览，未开启任何自动执行。")
 

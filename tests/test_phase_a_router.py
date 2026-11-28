@@ -675,7 +675,7 @@ class TestPlanner(unittest.TestCase):
         )
         self.assertEqual(res.to_dict()["mode"], "suggest")
         self.assertFalse(res.to_dict()["executed"])
-        self.assertTrue(any("Phase A" in w for w in res.warnings))
+        self.assertTrue(any(("dispatch" in w) or ("只出计划" in w) or ("Phase B" in w) for w in res.warnings))
 
     def test_router_is_off_by_default(self) -> None:
         s = RuntimeSecrets()
