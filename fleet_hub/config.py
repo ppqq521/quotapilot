@@ -178,6 +178,11 @@ class RuntimeSecrets:
     research_llm_provider: str = ""
     research_llm_model: str = ""
     research_search_api: str = "duckduckgo"
+    router_enabled: bool = False
+    autopilot_level: str = "suggest"
+    router_weights: str = ""
+    cost_caps: str = "per_task=0.50,total=3.00"
+    profile_map: str = ""
 
     @property
     def plan_label(self) -> str:
@@ -301,6 +306,11 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         research_llm_provider=_get("FLEET_RESEARCH_LLM_PROVIDER"),
         research_llm_model=_get("FLEET_RESEARCH_LLM_MODEL"),
         research_search_api=_get("FLEET_RESEARCH_SEARCH_API", "duckduckgo") or "duckduckgo",
+        router_enabled=_bool("FLEET_ROUTER_ENABLED", False),
+        autopilot_level=(_get("FLEET_AUTOPILOT_LEVEL", "suggest").lower() or "suggest"),
+        router_weights=_get("FLEET_ROUTER_WEIGHTS"),
+        cost_caps=_get("FLEET_COST_CAPS", "per_task=0.50,total=3.00") or "per_task=0.50,total=3.00",
+        profile_map=_get("FLEET_PROFILE_MAP"),
     )
 
 

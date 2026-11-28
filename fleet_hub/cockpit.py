@@ -15,6 +15,7 @@ from .config import load_secrets, save_settings_patch
 from .db import FleetDB
 from .mausbot_bridge import apply_ultra_team, create_mausbot_pair_link, rebalance_openmausbot_models
 from .notifier import send_test_message
+from .planner import build_plan, load_last_plan, persist_plan
 from .telemetry import collect_cockpit_snapshot, invalidate_telemetry_cache, sync_gcp_credits_live
 from .worktree import approve_task, request_revision, resolve_repo_map
 
@@ -186,6 +187,14 @@ class CockpitServer:
                     self._send_json(200, info)
                     return
 
+                if parsed.path == "/api/plan":
+                    plan = load_last_plan(cockpit.db)
+                    if plan is None:
+                        self._send_json(404, {"ok": False, "error": "no_plan", "plan": None})
+                    else:
+                        self._send_json(200, {"ok": True, "plan": plan, **plan})
+                    return
+
                 if parsed.path == "/":
                     msg = qs.get("msg", [""])[0]
                     ok_flag = qs.get("ok", [""])[0]
@@ -255,6 +264,7 @@ class CockpitServer:
                     "/api/sync-maus-team",
                     "/api/rebalance",
                     "/api/research",
+                    "/api/plan",
                 ):
                     cockpit.db.increment_meta_int("cockpit_user_ops")
 
@@ -366,6 +376,89 @@ class CockpitServer:
                         self._redirect("/")
                     return
 
+                if parsed.path == "/api/plan":
+                    goal = str(form.get("goal") or "").strip()
+                    graph_raw = form.get("graph")
+                    overrides_raw = form.get("overrides")
+
+                    def _json_field(value: Any, field: str) -> dict[str, Any] | None:
+                        if value in (None, "", {}):
+                            return None
+                        if isinstance(value, dict):
+                            return value
+                        try:
+                            parsed_val = json.loads(str(value))
+                        except json.JSONDecodeError:
+                            raise ValueError(f"{field} must be valid JSON") from None
+                        if not isinstance(parsed_val, dict):
+                            raise ValueError(f"{field} must be a JSON object")
+                        return parsed_val
+
+                    if not goal and not graph_raw:
+                        self._send_json(400, {"ok": False, "error": "empty_goal"})
+                        return
+                    if len(goal) > 4000:
+                        self._send_json(400, {"ok": False, "error": "goal_too_long"})
+                        return
+                    try:
+                        graph_override = _json_field(graph_raw, "graph")
+                        model_overrides = _json_field(overrides_raw, "overrides")
+                    except ValueError as exc:
+                        self._send_json(400, {"ok": False, "error": "invalid_json", "message": str(exc)})
+                        return
+
+                    def _opt_float(key: str) -> float | None:
+                        raw_val = str(form.get(key) or "").strip()
+                        if not raw_val:
+                            return None
+                        val = float(raw_val)
+                        if val < 0:
+                            raise ValueError(f"{key} must be >= 0")
+                        return val
+
+                    try:
+                        budget = _opt_float("budget")
+                        per_task = _opt_float("per_task_budget")
+                        max_nodes = int(str(form.get("max_nodes") or "6").strip() or "6")
+                    except (TypeError, ValueError) as exc:
+                        self._send_json(400, {"ok": False, "error": "invalid_budget", "message": str(exc)})
+                        return
+                    max_nodes = max(1, min(20, max_nodes))
+
+                    try:
+                        res = build_plan(
+                            goal=goal,
+                            project=str(form.get("project") or "").strip(),
+                            db=cockpit.db,
+                            ai_hub=cockpit.ai_hub,
+                            secrets=load_secrets(),
+                            max_nodes=max_nodes,
+                            graph_override=graph_override,
+                            model_overrides=model_overrides,
+                            cost_cap_usd=budget,
+                            per_task_cap_usd=per_task,
+                        )
+                    except Exception as exc:  # never leak a stack trace to the UI
+                        self._send_json(400, {"ok": False, "error": "plan_failed", "message": str(exc)[:400]})
+                        return
+
+                    payload = res.to_dict()
+                    if res.ok:
+                        try:
+                            persist_plan(cockpit.db, res)
+                        except Exception:
+                            pass
+                    cockpit.db.add_event(
+                        "plan",
+                        "PLAN_READY" if res.ok else "PLAN_FAIL",
+                        f"{res.goal[:120]} | nodes={len(res.assignments)} | cost=${res.est_cost:.4f}",
+                    )
+                    if is_json:
+                        self._send_json(200 if res.ok else 400, payload)
+                    else:
+                        self._redirect(_home_redirect_url("1" if res.ok else "0", res.message))
+                    return
+
                 if parsed.path == "/api/research":
                     from .deep_research import run_research
 
@@ -463,6 +556,7 @@ class CockpitServer:
         others = [t for t in self.db.list_tasks(limit=30) if t["status"] != "AWAITING_APPROVAL"]
         snap = collect_cockpit_snapshot(self.db, self.ai_hub, privacy=use_privacy)
         repos = list(resolve_repo_map(self.ai_hub).values())
+        plan = load_last_plan(self.db)
         return render_cockpit_page(
             runtime=runtime,
             csrf_token=csrf_token,
@@ -475,6 +569,7 @@ class CockpitServer:
             bridges=snap["bridges"],
             capabilities=snap.get("capabilities"),
             repos=repos,
+            plan=plan,
             msg=msg,
             ok_flag=ok_flag,
             privacy=use_privacy,
