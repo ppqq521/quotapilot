@@ -149,3 +149,17 @@ paseo status -> pi: available=true
 
 `pro sandbox --json` 仍可全绿。  
 但 `paseo --host=127.0.0.1:6779 run` 仍只创建 workspace，容器内 agent 列表为空；该问题定位为 Paseo 0.18.0 远程 agent 创建路径，不是 Pi 配置缺失。
+
+## 10. 容器内 Magpie 免费模型权限与直连测试
+
+容器 Pi 使用 `MAGPIE_GATEWAY_KEY_MAC` 时，gateway 允许的模型范围为 `workbuddy/*`、`raccoon/*`、`group/workbuddy`。  
+`opencode-go/hy4-flash-free` 会返回 403 `permission_error`。
+
+容器内直连可用模型：
+
+```text
+docker exec quotapilot-paseo sh -lc 'HOME=/root pi --provider magpie --model workbuddy/hy4flash-free --print "只回复 OK"'
+→ OK
+```
+
+结论：容器内 Pi + Magpie 免费模型本身已可用；剩余阻塞是 Paseo 0.18.0 远程 agent 创建接口只创建 workspace、不产生 agent，需继续排查 Paseo 侧。
