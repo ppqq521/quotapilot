@@ -107,6 +107,39 @@ class TestExecutorDryRun(unittest.TestCase):
             db.set_meta("exec_claim:run-1", json.dumps({"owner": "stale", "ts": time.time() - 120}))
             self.assertTrue(ex._claim_run(db, "run-1", "owner-c"))
 
+    def test_kill_reconciles_all_runs_and_keeps_unconfirmed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            db = FleetDB(Path(td) / "kill.sqlite")
+            for i in range(55):
+                run = {
+                    "run_id": f"r{i:03d}", "status": "running", "goal": "g", "project": "p",
+                    "repo_path": td, "created_at": "now", "caps": {}, "spent_real_usd": 0.0,
+                    "agents_launched": 1,
+                    "nodes": {"n": {"state": "running", "agent_id": f"a{i:03d}", "task_id": "t"}},
+                }
+                ex.save_run(db, run)
+
+            class Client:
+                def __init__(self) -> None:
+                    self.stopped: list[str] = []
+
+                def stop(self, agent_id: str, delete: bool = False) -> None:
+                    if agent_id == "a054":
+                        raise ex.ExecutorError("stop failed")
+                    self.stopped.append(agent_id)
+
+            client = Client()
+            result = ex.engage_kill(db, client=client)
+            self.assertFalse(result["ok"])
+            self.assertEqual(len(client.stopped), 54)
+            self.assertEqual(result["unconfirmed_agents"], ["a054"])
+            first = ex.get_run(db, "r000")
+            last = ex.get_run(db, "r054")
+            assert first and last
+            self.assertEqual(first["status"], "killed")
+            self.assertEqual(last["status"], "killed_pending_stop")
+            self.assertEqual(last["nodes"]["n"]["state"], "stop_unconfirmed")
+
     def test_kill_switch_blocks_and_releases(self):
         with tempfile.TemporaryDirectory() as td:
             db = FleetDB(Path(td) / "t.sqlite")

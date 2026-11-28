@@ -488,6 +488,15 @@ def list_runs(db: Any, limit: int = 10) -> list[dict[str, Any]]:
     return runs
 
 
+def all_runs(db: Any) -> list[dict[str, Any]]:
+    """Enumerate every persisted run, not just the capped UI index."""
+    meta_keys = getattr(db, "meta_keys", None)
+    if callable(meta_keys):
+        run_ids = [key[len(RUN_PREFIX):] for key in meta_keys(RUN_PREFIX)]
+        return [r for r in (get_run(db, rid) for rid in run_ids) if r]
+    return list_runs(db, limit=10_000)
+
+
 def run_summary(run: dict[str, Any]) -> dict[str, Any]:
     return {
         "run_id": run["run_id"], "status": run["status"], "goal": run.get("goal", ""),
@@ -801,39 +810,64 @@ def dispatch(
 
 
 def engage_kill(db: Any, *, client: Any = None, secrets: RuntimeSecrets | None = None, hard: bool = False) -> dict[str, Any]:
-    """One-click kill: block all launches, stop every running agent, mark runs killed."""
+    """Block new launches, then reconcile every persisted active session.
+
+    A failed stop is never reported as killed: the node stays in
+    ``stop_unconfirmed`` so a human/operator can retry after inspection.
+    """
     secrets = secrets or load_secrets()
     with _LOCK:
         db.set_meta(KILL_KEY, "1")
         stopped: list[str] = []
         errors: list[str] = []
+        unconfirmed: list[str] = []
         client = client or PaseoClient(keep_env=secrets.executor_keep_env)
-        for run in list_runs(db, limit=50):
-            if run["status"] != "running":
+        for run in all_runs(db):
+            if run["status"] not in ("running", "killed_pending_stop"):
                 continue
+            has_unconfirmed = False
             for nid, node in run["nodes"].items():
                 if node["state"] == "running" and node.get("agent_id"):
+                    agent_id = node["agent_id"]
                     try:
-                        client.stop(node["agent_id"], delete=hard)
-                        stopped.append(node["agent_id"])
+                        client.stop(agent_id, delete=hard)
+                        stopped.append(agent_id)
+                        node.update(state="killed", note="killed by kill switch")
                     except ExecutorError as exc:
-                        errors.append(f"{node['agent_id']}: {exc}")
-                    node.update(state="killed", note="killed by kill switch")
+                        errors.append(f"{agent_id}: {exc}")
+                        unconfirmed.append(agent_id)
+                        has_unconfirmed = True
+                        node.update(state="stop_unconfirmed", note=f"kill stop failed: {exc}")
                     if db.get_task(node["task_id"]):
-                        db.update_task_fields(node["task_id"], status="FAILED", revision_note="killed by kill switch")
-                elif node["state"] == "pending":
+                        db.update_task_fields(node["task_id"], status="FAILED", revision_note=node["note"][:500])
+                elif node["state"] in ("pending", "stop_unconfirmed"):
+                    if node["state"] == "stop_unconfirmed":
+                        has_unconfirmed = True
                     node.update(state="killed", note="killed by kill switch")
-            run["status"] = "killed"
+            run["status"] = "killed_pending_stop" if has_unconfirmed else "killed"
             save_run(db, run)
-        db.add_event("executor", "KILL_SWITCH", f"stopped={len(stopped)} hard={hard} errors={len(errors)}")
-    return {"ok": not errors, "killed_agents": stopped, "errors": errors, "kill_switch": True,
-            "message": f"kill 已触发：停止 {len(stopped)} 个 agent；新派发已被阻断（release 后可恢复）"}
+        db.add_event(
+            "executor",
+            "KILL_SWITCH",
+            f"stopped={len(stopped)} unconfirmed={len(unconfirmed)} hard={hard} errors={len(errors)}",
+        )
+    return {
+        "ok": not errors,
+        "killed_agents": stopped,
+        "unconfirmed_agents": unconfirmed,
+        "errors": errors,
+        "kill_switch": True,
+        "message": (
+            f"kill 已触发：停止 {len(stopped)} 个 agent；"
+            f"未确认停止 {len(unconfirmed)} 个（保留可重试）；新派发已被阻断"
+        ),
+    }
 
 
 def release_kill(db: Any) -> dict[str, Any]:
     db.set_meta(KILL_KEY, "")
     db.add_event("executor", "KILL_RELEASED", "kill switch released by human")
-    return {"ok": True, "kill_switch": False, "message": "kill 开关已解除（若设置了 FLEET_KILL_SWITCH=1 仍需移除该环境变量）"}
+    return {"ok": True, "kill_switch": False, "message": "kill 开关已解除（仅允许新派发；请先对账未确认停止的会话）"}
 
 
 def executor_status(db: Any, secrets: RuntimeSecrets | None = None) -> dict[str, Any]:
