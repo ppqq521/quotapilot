@@ -52,7 +52,7 @@ version 2.4.0
 
 ## 最终候选工件
 
-最终候选提交：`21e200c`（交叉审查修复后的提交）
+最终候选提交：`a32b8fd`（交叉审查收口后的提交）
 
 在独立 worktree `/tmp/qp-final-candidate2` 中从该提交重新构建：
 
@@ -62,8 +62,8 @@ version 2.4.0
 SHA256：
 
 ```text
-313328fa8bf6cad438af1c89a800825c443720a718fad5c1e4f7f63e0f9ceff8  quotapilot-2.4.0-py3-none-any.whl
-13fff17b02a0ddd85259fe83467de7d445cdce7edd12ca02b4193740c5eb0994  quotapilot-2.4.0.tar.gz
+b764b08726fa0124e50476a60ea79928e09efa166f3d4a884146ec3895f95cb9  quotapilot-2.4.0-py3-none-any.whl
+dc0dd453eeee6d4f90ee8d6182bc15d740cbd2322659e78bad56695e54812098  quotapilot-2.4.0.tar.gz
 ```
 
 工件元数据校验：wheel 内已包含 `dist-info/licenses/LICENSE` 与 `dist-info/licenses/CREDITS.md`。
