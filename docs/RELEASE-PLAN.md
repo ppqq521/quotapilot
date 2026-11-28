@@ -14,6 +14,7 @@
 - W5 覆盖率：core 模块全部达到 ≥80%（executor 82%、verifier 85%、worktree 86%、cockpit 80%、agent_registry 90%），全项目 72%；CI coverage 门槛 70%
 - W5 新增：`pro release-gate` 本地发布门禁，检查版本、发布文档、沙箱预检、wheel 工件、loopback metrics 与 git clean；当前正确返回 NO-GO（沙箱未配置）
 - W5 新增：`docs/RELEASE-RUNBOOK.md` 与 `deploy/sandbox-image.Dockerfile`，覆盖容器化 Paseo、沙箱镜像、通知、Prometheus、干净安装、Alpha 灰度、kill/rollback 演练
+- 审计：`docs/RELEASE-AUDIT.md` 汇总本地证据与外部阻塞；当前本地 release gate 只差 `sandbox_preflight`
 
 ---
 
