@@ -8,7 +8,7 @@ QuotaPilot brings Google AI Pro and Ultra quota balances, reset times and model 
 
 ![Quota balances, reset times and model recommendations in the cockpit](docs/assets/cockpit-demo-en.gif)
 
-*Compare the remaining quotas and reset times, then look at the recommended model. This recording shows an earlier build. Available readings depend on your connected tools and accounts.*
+*Current cockpit with sample data. Compare quota and routing advice, inspect the Paseo and OpenMausBot integrations, then open the orchestration view to see the agent assigned to each step.*
 
 ## Work on a development task with Paseo
 

@@ -8,7 +8,7 @@ QuotaPilot 把 Google AI Pro / Ultra 的额度、重置时间和模型建议放�
 
 ![驾驶舱中的额度、重置时间和模型建议](docs/assets/cockpit-demo-zh.gif)
 
-*先看各项额度还剩多少、何时重置，再看驾驶舱推荐哪个模型。录屏来自早期版本，可见数据取决于本机连接的工具和账号。*
+*当前驾驶舱演示（示例数据）：查看剩余额度和路由建议，浏览 Paseo 与 OpenMausBot，再切到编排页查看各步骤的 Agent 分工。*
 
 ## 用 Paseo 把一项开发任务交给多个 Agent
 
