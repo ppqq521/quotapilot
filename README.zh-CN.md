@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero-quotapilot.png" alt="QuotaPilot" width="100%">
+  <img src="https://raw.githubusercontent.com/ppqq521/quotapilot/main/docs/assets/hero-quotapilot.png" alt="QuotaPilot" width="100%">
   <h3>面向 Google AI Pro / Ultra 的多 Agent 编排 · 配额/成本感知路由 · 实时额度驾驶舱</h3>
   <p>
     <a href="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml/badge.svg"></a>
@@ -16,7 +16,7 @@
 
 ## 🎬 演示
 
-<img src="docs/assets/cockpit-demo-zh.gif" alt="QuotaPilot 驾驶舱演示" width="860">
+<img src="https://raw.githubusercontent.com/ppqq521/quotapilot/main/docs/assets/cockpit-demo-zh.gif" alt="QuotaPilot 驾驶舱演示" width="860">
 
 > 界面录屏来自早期版本；当前产品显示名已改为 **QuotaPilot**，技术标识（如 `fleet_hub` / `FLEET_*`）保持不变。
 

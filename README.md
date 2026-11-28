@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero-quotapilot.png" alt="QuotaPilot" width="100%">
+  <img src="https://raw.githubusercontent.com/ppqq521/quotapilot/main/docs/assets/hero-quotapilot.png" alt="QuotaPilot" width="100%">
   <h3>Multi-agent orchestration · quota/cost-aware routing · live quota cockpit for Google AI Pro / Ultra</h3>
   <p>
     <a href="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml/badge.svg"></a>
@@ -16,7 +16,7 @@
 
 ## 🎬 Demo
 
-<img src="docs/assets/cockpit-demo-en.gif" alt="QuotaPilot cockpit demo" width="860">
+<img src="https://raw.githubusercontent.com/ppqq521/quotapilot/main/docs/assets/cockpit-demo-en.gif" alt="QuotaPilot cockpit demo" width="860">
 
 > The screen recording is from an earlier build; the product display name is now **QuotaPilot** (technical identifiers such as `fleet_hub` / `FLEET_*` stay unchanged).
 
