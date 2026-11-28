@@ -8,7 +8,8 @@
 
 - W1 完成：`14f5bbb`（计划/审核）、`dae9d8e`（版本、CI、状态同步、W1 边界核查）
 - W2/W3 完成：`execute_sandbox()` / `make_sandbox_runner()` / `FLEET_SANDBOX_IMAGE` + `FLEET_SANDBOX_PASEO_HOST` 双闸门；verifier 沙箱 runner；固定 SHA 审批；跨进程领取；kill 全量对账；预算预留与实耗回写（提交 `86146d5` 至 `877fc25`）
-- W4 进行中：`/metrics` 新增 running_runs / unconfirmed_stops / active_run_claims / budget_* 指标；修正通知配置路径；新增 `deploy/prometheus.yml` 与 `deploy/alerts.yml` 基础抓取/告警示例。128 项全绿。**通知通道与真实 Prometheus 抓取仍需部署侧实测，GA 仍为 No-Go**
+- W4 进行中：`/metrics` 新增 running_runs / unconfirmed_stops / active_run_claims / budget_* 指标并已在 loopback 实测；修正通知配置路径；新增 `deploy/prometheus.yml` 与 `deploy/alerts.yml`；CI 增加 coverage（当前 69%）与 compileall。128 项全绿。**通知通道与真实 Prometheus 抓取仍需部署侧实测，GA 仍为 No-Go**
+- W5 起步：CI 覆盖 `release/**`；coverage 门槛暂设 65%（核心模块 80% 目标未达成）
 
 ---
 

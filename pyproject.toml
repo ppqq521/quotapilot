@@ -19,6 +19,7 @@ Issues = "https://github.com/ppqq521/quotapilot/issues"
 [project.optional-dependencies]
 notify = ["apprise>=1.9.0"]
 research = ["gpt-researcher"]
+dev = ["coverage>=7.0"]
 
 [project.scripts]
 pro = "fleet_hub.cli_entry:main"

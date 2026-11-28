@@ -18,7 +18,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install test tools
+        run: python -m pip install coverage
       - name: Run unit & open-source hygiene tests
-        run: python3 -m unittest discover -s tests -v
+        run: |
+          COVERAGE_FILE="${RUNNER_TEMP:-/tmp}/quotapilot-coverage" python -m coverage run --source=fleet_hub -m unittest discover -s tests -v
+          COVERAGE_FILE="${RUNNER_TEMP:-/tmp}/quotapilot-coverage" python -m coverage report --fail-under=65
+      - name: Compile all Python modules
+        run: python -m compileall -q fleet_hub
       - name: Validate bootstrap script syntax
         run: bash -n scripts/bootstrap.sh
