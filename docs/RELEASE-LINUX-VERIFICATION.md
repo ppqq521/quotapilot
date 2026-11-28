@@ -241,3 +241,13 @@ initialPrompt: initialPrompt is required
 
 使用非空 prompt 时，连接被远端关闭。  
 这说明 workspace 创建与 MCP 调用链本身可用，崩溃发生在 agent 创建后的初始 prompt 执行路径，指向 Paseo Pi provider 的 RPC/prompt 启动实现。
+
+## 17. MCP create_agent 模型对照补充
+
+- `provider="pi"`（不带模型）被 MCP schema 拒绝，要求必须是 `provider/model`
+- `pi/magpie/group/workbuddy`
+- `pi/magpie/workbuddy/hy4flash-free`
+- `pi/magpie/auto/deepseek-v4.1-flash`
+
+所有合法 provider/model 组合在有初始 prompt 时均触发 `RemoteDisconnected`。  
+可确认问题与具体模型 ID 无关，属于 Paseo Pi provider 启动/首次 prompt 路径。
