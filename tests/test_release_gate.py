@@ -17,7 +17,7 @@ class TestReleaseGate(unittest.TestCase):
         for name in ("README.md", "CREDITS.md", "LICENSE"):
             (root / name).write_text("x", encoding="utf-8")
         (root / "docs").mkdir()
-        for name in ("RELEASE-PLAN.md", "RELEASE-ARTIFACTS.md", "RELEASE-SMOKE.md"):
+        for name in ("RELEASE-PLAN.md", "RELEASE-ARTIFACTS.md", "RELEASE-SMOKE.md", "RELEASE-RUNBOOK.md"):
             (root / "docs" / name).write_text("x", encoding="utf-8")
 
     def test_gate_go_when_local_checks_pass(self) -> None:
