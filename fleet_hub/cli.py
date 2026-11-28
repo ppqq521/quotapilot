@@ -20,6 +20,7 @@ from fleet_hub.mausbot_bridge import (
     rebalance_openmausbot_models,
 )
 from fleet_hub.notifier import send_test_message
+from fleet_hub.sandbox_verify import verify_sandbox_environment
 from fleet_hub.service_manager import init_workspace, manage_service
 from fleet_hub.telemetry import collect_cockpit_snapshot, invalidate_telemetry_cache, sync_gcp_credits_live
 from fleet_hub.worktree import approve_task, create_isolated_worktree, request_revision, resolve_repo_map
@@ -178,6 +179,19 @@ def cmd_init(_args: argparse.Namespace) -> int:
     for line in init_workspace():
         print(f"✓ {line}")
     return 0
+
+
+def cmd_sandbox(args: argparse.Namespace) -> int:
+    secrets = load_secrets()
+    result = verify_sandbox_environment(secrets)
+    if getattr(args, "json", False):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"Sandbox preflight: {'OK' if result['ok'] else 'BLOCKED'}")
+        for check in result["checks"]:
+            print(f"  [{'ok' if check['ok'] else 'FAIL'}] {check['name']}: {check['detail']}")
+        print(f"  note: {result['note']}")
+    return 0 if result["ok"] else 1
 
 
 def cmd_service(args: argparse.Namespace) -> int:
@@ -487,6 +501,10 @@ def main() -> int:
 
     p_doc = sub.add_parser("doctor", help="Check installed open-source wheels (paseo, agy-lens, agent-desktop, apprise)")
     p_doc.set_defaults(func=cmd_doctor)
+
+    p_sandbox = sub.add_parser("sandbox", help="Verify enforced sandbox prerequisites (image, Docker, containerized Paseo endpoint)")
+    p_sandbox.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_sandbox.set_defaults(func=cmd_sandbox)
 
     p_wake = sub.add_parser("wakeup", help="Warm up Antigravity 5h rolling quota window")
     p_wake.set_defaults(func=cmd_wakeup)

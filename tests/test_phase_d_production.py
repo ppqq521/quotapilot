@@ -21,6 +21,7 @@ from fleet_hub.db import FleetDB
 from fleet_hub.notifier import notify_event
 from fleet_hub.planner import build_plan, persist_plan
 from fleet_hub.sandbox import execute_sandbox, make_sandbox_runner, preview_sandbox
+from fleet_hub.sandbox_verify import verify_sandbox_environment
 from fleet_hub.service_manager import _daemon_command
 from fleet_hub.taskgraph import TaskGraph, TaskNode
 
@@ -278,6 +279,32 @@ class TestProduction(unittest.TestCase):
         self.assertGreaterEqual(len(cmd), 3)
         self.assertEqual(cmd[-1], "daemon")
         self.assertTrue(any("fleet" in part or "fleet_hub" in part for part in cmd))
+
+
+class TestSandboxVerify(unittest.TestCase):
+    def test_preflight_requires_image_nonlocal_host_and_json(self) -> None:
+        def docker_runner(argv, timeout):
+            return CompletedProcess(argv, 0, "sha256:image" if "inspect" in argv else "24.0", "")
+
+        def paseo_runner(argv, timeout):
+            return CompletedProcess(argv, 0, '{"status": "running"}', "")
+
+        secrets = RuntimeSecrets(sandbox_image="python:3.11", sandbox_paseo_host="sandbox:6779")
+        with patch("fleet_hub.sandbox_verify.resolve_tool_bin", side_effect=lambda name: Path(f"/bin/{name}")):
+            result = verify_sandbox_environment(secrets, docker_runner=docker_runner, paseo_runner=paseo_runner)
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["runtime_proof_required"])
+
+        local = RuntimeSecrets(sandbox_image="python:3.11", sandbox_paseo_host="127.0.0.1:6767")
+        with patch("fleet_hub.sandbox_verify.resolve_tool_bin", side_effect=lambda name: Path(f"/bin/{name}")):
+            result = verify_sandbox_environment(local, docker_runner=docker_runner, paseo_runner=paseo_runner)
+        self.assertFalse(result["ok"])
+        self.assertTrue(any(c["name"] == "paseo_host_non_local" and not c["ok"] for c in result["checks"]))
+
+        missing = RuntimeSecrets()
+        with patch("fleet_hub.sandbox_verify.resolve_tool_bin", return_value=None):
+            result = verify_sandbox_environment(missing)
+        self.assertFalse(result["ok"])
 
 
 class TestHostDiscovery(unittest.TestCase):
