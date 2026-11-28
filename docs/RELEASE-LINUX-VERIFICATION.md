@@ -186,3 +186,23 @@ pi: available=true
 
 在 Paseo 0.18.x 打包代码中确认存在工具目录 `PASEO_TOOL_CATALOG`，其中包含 `create_agent`、`create_workspace`、`list_agents` 等工具定义。  
 但 CLI 层只暴露 `paseo run` / `paseo agent run` 包装器，且该包装器在容器 Pi provider 下停在 workspace 创建阶段。后续排查方向是直接连 Paseo MCP/WS `create_agent` 工具，绕过 CLI `run` 包装器。
+
+## 13. Paseo MCP 直连结果
+
+已确认容器 Paseo 暴露 MCP endpoint：
+
+```text
+http://127.0.0.1:6779/mcp/agents
+```
+
+`initialize` 与 `tools/list` 均成功，工具列表包含 `create_workspace` 与 `create_agent`。
+
+通过 MCP `tools/call` 调用 `create_workspace` 成功：
+
+```text
+workspaceId=wks_ab4e3c68857e2c03
+cwd=/data
+```
+
+但继续调用 `create_agent` 时，HTTP 连接被远端直接关闭（`RemoteDisconnected`），容器仍存活且日志没有 Pi 错误。  
+这进一步确认阻塞位于 Paseo 的 `create_agent` 实现，不是 CLI、workspace 或模型配置。
