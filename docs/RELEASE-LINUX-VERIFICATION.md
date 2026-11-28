@@ -311,3 +311,12 @@ query quotapilot_kill_switch:
 ```
 
 结论：Prometheus 实际抓取已通过，不再只依赖直接 curl `/metrics`。
+
+## 21. 禁用 thinking 参数测试
+
+尝试通过 MCP `create_agent` 的 `settings.thinkingOptionId=""` 避免 Paseo 向 Pi RPC 传递 `--thinking`：
+
+- 测试前 MCP endpoint 已处于连接 reset 状态（前次 `create_agent` 导致 worker 重启后的不稳定窗口）
+- 未能进入 `create_agent` 调用阶段
+
+该方向仍值得在 daemon 稳定后复测，但本轮未产生新结论。
