@@ -7,7 +7,7 @@
 ## 实施进度
 
 - W1 完成：`14f5bbb`（计划/审核）、`dae9d8e`（版本、CI、状态同步、W1 边界核查）
-- W2/W3 进行中：已新增 `execute_sandbox()` / `make_sandbox_runner()`，真跑增加 `FLEET_SANDBOX_IMAGE` 闸门并自动为 verifier 构造沙箱 runner；审批改为固定 SHA 合并且拒绝 `REVISE_REQUESTED`；`advance_run()` 增加 SQLite 跨进程领取与 TTL 释放；kill 改为全量 run 对账并保留 `stop_unconfirmed`。125 项全绿。**Agent 进程自身尚未进入容器，预算预留/实耗对账未完成，GA 仍为 No-Go**
+- W2/W3 进行中：已新增 `execute_sandbox()` / `make_sandbox_runner()`，真跑增加 `FLEET_SANDBOX_IMAGE` 闸门并自动为 verifier 构造沙箱 runner；审批改为固定 SHA 合并且拒绝 `REVISE_REQUESTED`；`advance_run()` 增加 SQLite 跨进程领取与 TTL 释放；kill 改为全量 run 对账并保留 `stop_unconfirmed`；预算改为原子预留 + 实耗回写。126 项全绿。**Agent 进程自身尚未进入容器，GA 仍为 No-Go**
 
 ---
 

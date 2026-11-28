@@ -49,6 +49,7 @@ from .verifier import (
 )
 
 RUN_PREFIX = "exec_run:"
+BUDGET_PREFIX = "exec_budget:"
 INDEX_KEY = "exec_run_index"
 KILL_KEY = "executor_kill_switch"
 GOOGLE_COMPUTE_PROVIDERS = frozenset({"antigravity", "gemini", "google"})
@@ -105,6 +106,68 @@ def _release_claim(db: Any, run_id: str, owner: str) -> None:
             current = {}
         if str(current.get("owner") or "") == owner:
             conn.execute("DELETE FROM meta WHERE key = ?", (key,))
+
+
+def _budget_key(run_id: str) -> str:
+    return f"{BUDGET_PREFIX}{run_id}"
+
+
+def reserve_budget(db: Any, run_id: str, amount: float, cap: float | None) -> tuple[bool, str]:
+    """Atomically reserve RealCost across all active runs."""
+    if cap is None or not math.isfinite(cap) or cap < 0:
+        return False, "未设置有效的全局成本上限，拒绝真跑"
+    if not math.isfinite(amount) or amount < 0:
+        return False, "预算预留必须是有限非负值"
+    key = _budget_key(run_id)
+    with db._connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute("SELECT key, value FROM meta WHERE substr(key, 1, ?) = ?", (len(BUDGET_PREFIX), BUDGET_PREFIX)).fetchall()
+        reserved = 0.0
+        own_previous = 0.0
+        for row in rows:
+            if row["key"] == key:
+                continue
+            try:
+                data = json.loads(row["value"])
+                reserved += float(data.get("reserved") or 0)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+        own = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        if own:
+            try:
+                own_previous = float(json.loads(own["value"]).get("reserved") or 0)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                own_previous = 0.0
+        projected = reserved + amount
+        if projected > cap + 1e-9:
+            return False, f"全局预算预留 ${projected:.4f} 超出上限 ${cap:.2f}（已预留 ${reserved:.4f}）"
+        conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, json.dumps({"reserved": amount, "actual": 0.0, "closed": False})),
+        )
+    return True, ""
+
+
+def record_budget_actual(db: Any, run_id: str, actual: float) -> None:
+    """Close a run's reservation with its actual spend."""
+    key = _budget_key(run_id)
+    with db._connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        if not row:
+            return
+        try:
+            data = json.loads(row["value"])
+        except json.JSONDecodeError:
+            data = {}
+        data["actual"] = float(actual)
+        data["closed"] = True
+        conn.execute("UPDATE meta SET value = ? WHERE key = ?", (json.dumps(data), key))
+
+
+def release_budget(db: Any, run_id: str) -> None:
+    with db._connect() as conn:
+        conn.execute("DELETE FROM meta WHERE key = ?", (_budget_key(run_id),))
 
 
 class ExecutorError(RuntimeError):
@@ -685,6 +748,8 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
                 elif not states & {"pending", "running"}:
                     run["status"] = "failed"
                 save_run(db, run)
+                if run["status"] in ("done", "failed", "killed", "killed_pending_stop"):
+                    record_budget_actual(db, run_id, float(run.get("spent_real_usd") or 0.0))
     finally:
         _release_claim(db, run_id, owner)
     for event, body in notifications:
@@ -764,6 +829,11 @@ def dispatch(
         return result
     if db is None:
         result.update(ok=False, message="拒绝真跑：缺少 DB（需要登记运行与审批）")
+        return result
+    global_cap = parse_cost_caps(secrets.cost_caps).get("total_usd")
+    reserved_ok, reserved_msg = reserve_budget(db, run_id, sum(c.real_cost_usd for c in calls), global_cap)
+    if not reserved_ok:
+        result.update(ok=False, message="拒绝真跑：" + reserved_msg)
         return result
     if verify_runner is None and getattr(secrets, "sandbox_required", True):
         verify_runner = make_sandbox_runner(

@@ -107,6 +107,23 @@ class TestExecutorDryRun(unittest.TestCase):
             db.set_meta("exec_claim:run-1", json.dumps({"owner": "stale", "ts": time.time() - 120}))
             self.assertTrue(ex._claim_run(db, "run-1", "owner-c"))
 
+    def test_budget_reservation_is_atomic_and_records_actual(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            db = FleetDB(Path(td) / "budget.sqlite")
+            ok, msg = ex.reserve_budget(db, "r1", 2.0, 3.0)
+            self.assertTrue(ok, msg)
+            ok, msg = ex.reserve_budget(db, "r2", 1.5, 3.0)
+            self.assertFalse(ok)
+            self.assertIn("超出", msg)
+            ok, msg = ex.reserve_budget(db, "r1", 2.5, 3.0)
+            self.assertTrue(ok, msg)
+            ex.record_budget_actual(db, "r1", 1.2)
+            data = json.loads(db.get_meta("exec_budget:r1"))
+            self.assertEqual(data["actual"], 1.2)
+            self.assertTrue(data["closed"])
+            ex.release_budget(db, "r1")
+            self.assertEqual(db.get_meta("exec_budget:r1"), "")
+
     def test_kill_reconciles_all_runs_and_keeps_unconfirmed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             db = FleetDB(Path(td) / "kill.sqlite")
