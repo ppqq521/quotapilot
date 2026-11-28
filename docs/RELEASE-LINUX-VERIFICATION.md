@@ -137,3 +137,15 @@ Release gate: GO
 - Magpie 通过 `host.docker.internal:3425` 访问
 
 未完成：从 `paseo --host` 发起 `run` 时只返回新 workspace，容器内 agent 列表仍为空，容器日志没有 Pi RPC 错误。该 daemon/agent 创建问题需要继续排查，暂不作为 GA 容器运行时证据。
+
+## 9. Pi 配置修正后的容器状态
+
+已将 Pi 配置正确挂载到容器 `/root/.pi/agent`，容器内：
+
+```text
+pi --version -> 1.7.0
+paseo status -> pi: available=true
+```
+
+`pro sandbox --json` 仍可全绿。  
+但 `paseo --host=127.0.0.1:6779 run` 仍只创建 workspace，容器内 agent 列表为空；该问题定位为 Paseo 0.18.0 远程 agent 创建路径，不是 Pi 配置缺失。
