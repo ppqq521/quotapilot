@@ -8,7 +8,7 @@ hard-coded to ``False`` and no Paseo ``create_agent`` call exists in Phase A.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,7 @@ from .agent_registry import (
 )
 from .config import RuntimeSecrets, load_secrets
 from .intake import IntakeResult, intake_from_goal
+from .notifier import notify_event
 from .router import RouterConfig, parse_cost_caps, parse_router_weights, route_plan
 from .taskgraph import TASK_TYPES, GraphError, TaskGraph, decompose, graph_from_dict, validate
 from .value_ledger import routing_adjustments
@@ -297,9 +298,10 @@ def build_plan(
         for p in str(getattr(secrets, "router_exclude_providers", "claude") or "").replace(";", ",").split(",")
         if p.strip()
     }
-    matrix = matrix or build_capability_matrix(
-        catalog, feedback=feedback, exclude_providers=exclude_providers
-    )
+    if matrix is None:
+        matrix = build_capability_matrix(catalog, feedback=feedback, exclude_providers=exclude_providers)
+    elif feedback:
+        matrix = replace(matrix, feedback={**matrix.feedback, **feedback})
 
     # 4) Router config / budgets.
     caps = parse_cost_caps(getattr(secrets, "cost_caps", ""))
@@ -323,7 +325,6 @@ def build_plan(
         max_concurrency=concurrency,
         cost_cap_usd=total_cap,
         per_task_cap_usd=per_task_cap,
-        feedback=feedback,
         model_overrides=effective_overrides,
     )
 
@@ -385,6 +386,7 @@ def build_plan(
             "cache_hit": config.cache_hit,
             "research_google_allowed": config.allow_google_for_research,
         },
+        paseo_hosts=catalog.hosts,
         executed=False,
         mode="suggest",
     )
@@ -407,9 +409,12 @@ def load_last_plan(db: Any) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def persist_plan(db: Any, plan: PlanResult) -> None:
+def persist_plan(db: Any, plan: PlanResult, *, secrets: RuntimeSecrets | None = None) -> None:
     """Persist the latest preview so the cockpit can re-render it."""
     if db is None:
         return
     payload = json.dumps(plan.to_dict(), ensure_ascii=False)
     db.set_meta("last_plan_json", payload[:200_000])
+    if plan.ok and secrets is not None:
+        body = f"{plan.project or 'plan'} · {len(plan.assignments)} 节点 · RealCost ${plan.est_cost:.4f}"
+        notify_event(secrets, "PLAN_READY", body)

@@ -4,6 +4,7 @@ Capability is modelled as **model × harness**, never just model: the same model
 can score very differently depending on the Paseo provider (harness) that runs
 it.  The registry reads:
 
+- ``paseo host ls --json`` (discover additional capability sources)
 - ``paseo provider ls --json``       (list_providers)
 - ``paseo provider models <p> --json`` (list_models)
 - profile documents with "When to use" notes (list_profiles; CLI support varies,
@@ -22,7 +23,7 @@ import os
 import re
 import subprocess
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -67,6 +68,7 @@ class Capability:
     profile: str = ""
     notes: str = ""
     source: str = "priors"
+    host_id: str = ""
 
     def fit_for(self, task_type: str) -> float:
         return float(self.fit.get(task_type, self.fit.get("implement", 0.6)))
@@ -88,6 +90,7 @@ class Capability:
             "profile": self.profile,
             "notes": self.notes,
             "source": self.source,
+            "host_id": self.host_id,
         }
 
 
@@ -99,6 +102,7 @@ class PaseoCatalog:
     source: str = "paseo"
     warnings: list[str] = field(default_factory=list)
     hosts: list[dict[str, Any]] = field(default_factory=list)
+    remote_catalogs: dict[str, PaseoCatalog] = field(default_factory=dict)
 
 
 @dataclass
@@ -439,7 +443,11 @@ def build_capability_matrix(
         notes = " ".join(_profile_notes(p) for p in profs)
         caps.extend(_caps_for_models(provider, [{"id": model, "model": model, "description": notes}], source=catalog.source))
 
-    # Deduplicate by (harness, model) while preserving first occurrence.
+    for host_id, remote in catalog.remote_catalogs.items():
+        remote_matrix = build_capability_matrix(remote, exclude_providers=excluded)
+        caps.extend(replace(cap, host_id=host_id) for cap in remote_matrix.capabilities)
+
+    # Prefer the local capability for identical provider/model pairs.
     seen: set[tuple[str, str, str]] = set()
     unique: list[Capability] = []
     warnings = list(catalog.warnings)
@@ -466,8 +474,10 @@ def build_capability_matrix(
 # Paseo catalog loading
 # ---------------------------------------------------------------------------
 
-def _default_runner(paseo_bin: Path | None, timeout: float, proxy: str) -> Runner:
+def _default_runner(paseo_bin: Path | None, timeout: float, proxy: str, *, discovered: bool = False) -> Runner:
     env = scrub_env(os.environ)
+    if discovered:
+        env.pop("PASEO_PASSWORD", None)
     if proxy:
         for key in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
             env[key] = proxy
@@ -485,6 +495,8 @@ def _default_runner(paseo_bin: Path | None, timeout: float, proxy: str) -> Runne
                 env=env,
             )
         except (subprocess.SubprocessError, OSError):
+            return None
+        if proc.returncode:
             return None
         output = (proc.stdout or "").strip()
         if not output:
@@ -543,6 +555,65 @@ def _as_list(payload: Any, key: str) -> list[dict[str, Any]]:
     return []
 
 
+def _host_id(item: dict[str, Any]) -> str:
+    for key in ("registrationId", "serverId"):
+        value = item.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def _host_endpoint(item: dict[str, Any]) -> str:
+    if str(item.get("enabled", True)).lower() in {"false", "disabled", "0", "no"}:
+        return ""
+    if str(item.get("status", "online")).lower() not in {"online", "ready", "available"}:
+        return ""
+    metadata = item.get("metadata")
+    configured = metadata.get("quotapilot_endpoint") if isinstance(metadata, dict) else None
+    endpoint = configured or item.get("targetDescription")
+    if not isinstance(endpoint, str):
+        return ""
+    authority = r"(?:[A-Za-z0-9_][A-Za-z0-9_.-]*|\[[A-Fa-f0-9:.]+\])"
+    ssh = re.fullmatch(rf"(ssh://{authority}(?::[0-9]{{1,5}})?) \(daemon port ([0-9]{{1,5}})\)", endpoint)
+    if ssh:
+        return f"{ssh[1]}?daemonPort={ssh[2]}"
+    direct = (
+        rf"tcp://{authority}:[0-9]{{1,5}}(?:\?ssl=true)?",
+        rf"wss://{authority}(?::[0-9]{{1,5}})?",
+        rf"ssh://(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?{authority}"
+        r"(?::[0-9]{1,5})?(?:\?daemonPort=[0-9]{1,5})?",
+    )
+    if any(re.fullmatch(pattern, endpoint) for pattern in direct):
+        return endpoint
+    return ""
+
+
+def _read_capability_catalog(
+    run: Runner, profiles: list[dict[str, Any]], *, remote: bool = False
+) -> PaseoCatalog | None:
+    providers = _as_list(run(["provider", "ls", "--json"]), "providers")
+    warnings = []
+    models = {}
+    for provider in providers:
+        pid = provider.get("provider") or provider.get("id")
+        if not isinstance(pid, str) or not pid.strip() or not _provider_available(provider):
+            continue
+        pid = pid.strip()
+        provider_models = _as_list(run(["provider", "models", pid, "--json"]), "models")
+        if provider_models or not remote:
+            models[pid] = provider_models
+        if not provider_models and not remote:
+            warnings.append(f"paseo provider models {pid} 无返回，使用该 provider 的默认先验。")
+    if not models:
+        return None
+    if remote:
+        providers = [provider for provider in providers if _provider_available(provider)
+                     and str(provider.get("provider") or provider.get("id")).strip() in models]
+    if not profiles and not remote:
+        warnings.append("未发现 Paseo profiles/When-to-use notes；能力矩阵仅用模型先验。")
+    return PaseoCatalog(providers=providers, models=models, profiles=profiles, warnings=warnings)
+
+
 def invalidate_catalog_cache() -> None:
     _CATALOG_CACHE["ts"] = 0.0
     _CATALOG_CACHE["catalog"] = None
@@ -558,7 +629,12 @@ def load_paseo_catalog(
     timeout: float = 6.0,
     host: str | None = None,
 ) -> PaseoCatalog:
-    """Load providers/models/profiles from Paseo, falling back to built-in priors."""
+    """Load local capabilities and probe online hosts with usable direct endpoints.
+
+    A saved host may set metadata ``quotapilot_endpoint`` when its display address
+    omits connection details (e.g. SSH user or TCP TLS). Relay-only summaries
+    remain visible in ``hosts``; they cannot supply a standalone CLI endpoint.
+    """
     proxy = (secrets or load_secrets()).fleet_proxy
     cache_key = (host, paseo_bin, proxy, os.environ.get("PASEO_HOST"))
 
@@ -582,48 +658,33 @@ def load_paseo_catalog(
     def run(args: list[str]) -> Any:
         return invoke([*args, "--host", host] if host else args)
 
-    warnings: list[str] = []
-
+    host_rows = _as_list(run(["host", "ls", "--json"]), "hosts")
     hosts = [
-        {key: item[key] for key in ("registrationId", "serverId", "label", "enabled", "status") if key in item}
-        for item in _as_list(run(["host", "ls", "--json"]), "hosts")
+        {key: item[key] for key in ("registrationId", "serverId", "label", "enabled", "status")
+         if isinstance(item.get(key), (str, bool))}
+        for item in host_rows if _host_id(item)
     ]
-    providers_payload = run(["provider", "ls", "--json"])
-    providers = _as_list(providers_payload, "providers")
-    if not providers:
-        warnings.append("paseo provider ls 无返回，使用内置能力先验。")
-        catalog = fallback_catalog(warnings=warnings)
-        catalog.hosts = hosts
-        return catalog
-
-    models: dict[str, list[dict[str, Any]]] = {}
-    for provider in providers:
-        if not _provider_available(provider):
-            continue
-        pid = str(provider.get("provider") or provider.get("id") or "").strip()
-        if not pid:
-            continue
-        payload = run(["provider", "models", pid, "--json"])
-        provider_models = _as_list(payload, "models")
-        if not provider_models:
-            warnings.append(f"paseo provider models {pid} 无返回，使用该 provider 的默认先验。")
-        models[pid] = provider_models
-
     profile_docs = profiles if profiles is not None else ([] if host else _load_profile_documents())
-    if not profile_docs:
-        warnings.append("未发现 Paseo profiles/When-to-use notes；能力矩阵仅用模型先验。")
+    catalog = _read_capability_catalog(run, profile_docs)
+    if catalog is None:
+        catalog = fallback_catalog(warnings=["Paseo provider 不可用，使用内置能力先验。"])
 
-    catalog = PaseoCatalog(
-        providers=providers,
-        models=models,
-        profiles=profile_docs,
-        source="paseo",
-        warnings=warnings,
-    )
-    if not build_capability_matrix(catalog).capabilities:
-        warnings.append("paseo 返回的 provider 均不可用，使用内置能力先验。")
-        catalog = fallback_catalog(warnings=warnings)
+    if not host:
+        remote_invoke = runner or _default_runner(binary, timeout, proxy, discovered=True)
+        for item in host_rows:
+            host_id = _host_id(item)
+            endpoint = _host_endpoint(item)
+            if not host_id or not endpoint or host_id in catalog.remote_catalogs:
+                continue
 
+            def remote_run(args: list[str]) -> Any:
+                return remote_invoke([*args, "--host", endpoint])
+
+            remote = _read_capability_catalog(remote_run, [], remote=True)
+            if remote is None:
+                catalog.warnings.append(f"Paseo host {host_id} 的能力目录不可用。")
+            else:
+                catalog.remote_catalogs[host_id] = remote
     catalog.hosts = hosts
     if use_cache:
         _CATALOG_CACHE.update({"ts": time.time(), "catalog": catalog, "key": cache_key})

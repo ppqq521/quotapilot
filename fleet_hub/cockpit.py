@@ -148,6 +148,17 @@ class CockpitServer:
                     self._redirect("/", code=302)
                     return
 
+                if parsed.path == "/metrics":
+                    from .metrics import render_metrics
+
+                    body = render_metrics(cockpit.db, load_secrets()).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+
                 if parsed.path == "/api/route/status":
                     from .executor import executor_status
 
@@ -437,13 +448,14 @@ class CockpitServer:
                         return
                     max_nodes = max(1, min(20, max_nodes))
 
+                    runtime = load_secrets()
                     try:
                         res = build_plan(
                             goal=goal,
                             project=str(form.get("project") or "").strip(),
                             db=cockpit.db,
                             ai_hub=cockpit.ai_hub,
-                            secrets=load_secrets(),
+                            secrets=runtime,
                             max_nodes=max_nodes,
                             graph_override=graph_override,
                             model_overrides=model_overrides,
@@ -457,7 +469,7 @@ class CockpitServer:
                     payload = res.to_dict()
                     if res.ok:
                         try:
-                            persist_plan(cockpit.db, res)
+                            persist_plan(cockpit.db, res, secrets=runtime)
                         except Exception:
                             pass
                     cockpit.db.add_event(

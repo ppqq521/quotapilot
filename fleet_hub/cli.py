@@ -236,6 +236,7 @@ def _fmt_plan_text(plan: dict) -> str:
 
 
 def cmd_value(args: argparse.Namespace) -> int:
+    from fleet_hub.notifier import notify_event
     from fleet_hub.value_ledger import monthly_report, render_markdown
 
     try:
@@ -243,7 +244,9 @@ def cmd_value(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else render_markdown(report))
+    markdown = render_markdown(report)
+    print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else markdown)
+    notify_event(load_secrets(), "ROI_REPORT", markdown)
     return 0
 
 
@@ -296,13 +299,14 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
     ai_hub = detect_ai_hub()
     db = FleetDB()
+    runtime = load_secrets()
     try:
         res = build_plan(
             goal=goal,
             project=args.project or "",
             db=db,
             ai_hub=ai_hub,
-            secrets=load_secrets(),
+            secrets=runtime,
             pools=[] if args.offline else None,
             max_nodes=max(1, min(20, args.max_nodes)),
             graph_override=graph_override,
@@ -315,7 +319,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
         return 2
     payload = res.to_dict()
     if res.ok and not args.no_save:
-        persist_plan(db, res)
+        persist_plan(db, res, secrets=runtime)
     if getattr(args, "json", False):
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:

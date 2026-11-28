@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .config import RuntimeSecrets, load_secrets, resolve_tool_bin, scrub_env, wrap_cmd
+from .notifier import notify_event
 from .router import FORBIDDEN_MODES, parse_cost_caps
 from .taskgraph import READ_ONLY_TYPES
 from .value_ledger import record_attempt
@@ -193,6 +194,8 @@ def guard_assignment(a: dict[str, Any], secrets: RuntimeSecrets) -> list[str]:
     reasons: list[str] = []
     if not provider or not model or a.get("feasible") is False:
         return [f"{a.get('node_id')}: 未分配可用 agent"]
+    if a.get("host_id"):
+        reasons.append(f"{a.get('node_id')}: 远端能力仅支持规划，派发需要远端 worktree 校验")
     if provider in _exclude_providers(secrets):
         reasons.append(f"{a.get('node_id')}: provider `{provider}` 被排除（claude 系只走 antigravity）")
     if "claude" in model and provider != "antigravity":
@@ -219,7 +222,7 @@ def build_tiers(a: dict[str, Any], secrets: RuntimeSecrets) -> list[dict[str, An
     for alt in sorted(alts, key=lambda x: float(x.get("real_cost_usd") or 0.0)):
         key = (str(alt.get("provider")), str(alt.get("model")))
         probe = {**a, **{k: alt.get(k) for k in ("provider", "model", "pool") if alt.get(k) is not None}}
-        if key in seen or guard_assignment(probe, secrets):
+        if key in seen or alt.get("host_id") or guard_assignment(probe, secrets):
             continue
         seen.add(key)
         tiers.append({k: alt.get(k) for k in first})
@@ -452,7 +455,8 @@ def _ready(run: dict[str, Any], node: dict[str, Any]) -> bool:
     return all(run["nodes"].get(d, {}).get("state") == "delivered" for d in node["depends_on"])
 
 
-def _launch(run: dict[str, Any], nid: str, *, client: Any, db: Any, secrets: RuntimeSecrets) -> None:
+def _launch(run: dict[str, Any], nid: str, *, client: Any, db: Any, secrets: RuntimeSecrets,
+            notifications: list[tuple[str, str]]) -> None:
     node = run["nodes"][nid]
     a = node["assignment"]
     tier_idx = node["tier"]
@@ -504,6 +508,7 @@ def _launch(run: dict[str, Any], nid: str, *, client: Any, db: Any, secrets: Run
                         "content_sha256": task_id, "raw_markdown": a.get("title", ""), "pool": str(a.get("pool") or "agy_core"),
                         "zone": "YELLOW", **fields})
     db.add_event(task_id, "EXEC_LAUNCHED", f"{call.provider}/{call.model} agent={node['agent_id']} branch={call.branch}")
+    notifications.append(("ROUTE_ASSIGNED", f"{task_id} · {call.provider}/{call.model}"))
     try:  # bot/* branches must never auto-push
         from .worktree import install_redzone_pre_push_hook
 
@@ -513,7 +518,7 @@ def _launch(run: dict[str, Any], nid: str, *, client: Any, db: Any, secrets: Run
 
 
 def _finalize(run: dict[str, Any], nid: str, agent_status: dict[str, Any], *, db: Any, secrets: RuntimeSecrets,
-              ai_hub: Path | None, verify_runner: Any) -> None:
+              ai_hub: Path | None, verify_runner: Any, notifications: list[tuple[str, str]]) -> None:
     node = run["nodes"][nid]
     a = node["assignment"]
     wt = node.get("worktree") or agent_status.get("cwd") or ""
@@ -562,6 +567,7 @@ def _finalize(run: dict[str, Any], nid: str, agent_status: dict[str, Any], *, db
             # Read-only deliverable: nothing to merge, so no approval card.
             db.update_task_fields(task_id, status="DONE", verify_output=result.log_text())
         return
+    notifications.append(("VERIFY_FAILED", f"{task_id} · attempt {len(history)} · {decision.action}"))
     summary = summarize_failure(result, history[:-1])
     node["last_summary"] = summary
     if decision.action == "escalate":
@@ -577,6 +583,7 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
                 ai_hub: Path | None = None, verify_runner: Any = None) -> dict[str, Any]:
     """One scheduler tick: finalize finished agents, launch ready nodes (concurrency-capped)."""
     secrets = secrets or load_secrets()
+    notifications: list[tuple[str, str]] = []
     with _LOCK:
         run = get_run(db, run_id)
         if run is None:
@@ -591,7 +598,8 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
                 except ExecutorError:
                     continue
                 if st.get("status") in FINISHED_STATUSES:
-                    _finalize(run, nid, st, db=db, secrets=secrets, ai_hub=ai_hub, verify_runner=verify_runner)
+                    _finalize(run, nid, st, db=db, secrets=secrets, ai_hub=ai_hub,
+                              verify_runner=verify_runner, notifications=notifications)
         if kill_engaged(db, secrets):
             run["status"] = "killed"
         else:
@@ -600,7 +608,7 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
                 if running >= max(1, secrets.max_concurrency):
                     break
                 if node["state"] == "pending" and _ready(run, node):
-                    _launch(run, nid, client=client, db=db, secrets=secrets)
+                    _launch(run, nid, client=client, db=db, secrets=secrets, notifications=notifications)
                     running += node["state"] == "running"
             for nid, node in run["nodes"].items():  # dependents of failed nodes can never run
                 if node["state"] == "pending" and any(run["nodes"][d]["state"] in ("failed", "killed") for d in node["depends_on"]):
@@ -611,7 +619,9 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
             elif not states & {"pending", "running"}:
                 run["status"] = "failed"
         save_run(db, run)
-        return run
+    for event, body in notifications:
+        notify_event(secrets, event, body)
+    return run
 
 
 def dispatch(

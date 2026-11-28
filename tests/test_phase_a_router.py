@@ -710,6 +710,11 @@ class TestPlanUi(unittest.TestCase):
 
 
 class TestCockpitPlanEndpoint(unittest.TestCase):
+    def setUp(self):
+        notifier = mock.patch("fleet_hub.notifier.send_notification", return_value=(True, "mocked"))
+        notifier.start()
+        self.addCleanup(notifier.stop)
+
     def _server(self, td: str):
         root = Path(td)
         db = FleetDB(root / "t.sqlite")
