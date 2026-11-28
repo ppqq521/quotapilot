@@ -280,3 +280,12 @@ Paseo 创建 agent 的两条候选路径仍未打通：
 
 - Pi provider：非空 initial prompt 导致 daemon/MCP 连接断开
 - Codex provider：CLI 调用 Magpie 代理无响应
+
+## 19. Pi CLI 版本对照
+
+已测试 Pi CLI `1.7.0` 与 `1.6.1`：
+
+- 两者直接调用 Magpie 免费模型均返回 `OK`
+- 固定 Pi `1.6.1` 重建容器后，MCP `create_workspace` 仍成功，`create_agent` 仍 `RemoteDisconnected`
+
+结论：Paseo `create_agent` 崩溃与 Pi CLI 版本无关。Dockerfile 恢复 Pi `1.7.0`。
