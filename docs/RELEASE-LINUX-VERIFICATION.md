@@ -128,3 +128,12 @@ Release gate: GO
 ```
 
 这是首次在真实 Linux 环境中让完整本地发布门禁达到 GO。剩余 GA 证据是 provider 可用性、Prometheus 实际抓取、3 个真实项目 Alpha 灰度与 kill/rollback 演练。
+
+## 8. 容器内 Pi provider 现状
+
+已在 `quotapilot-paseo:0.18.0-pi` 镜像中安装 `@earendil-works/pi-coding-agent@1.7.0`，并把 Magpie 配置挂载到 `/root/.pi`：
+
+- `paseo --host=127.0.0.1:6779 status` 显示 `pi: available=true`
+- Magpie 通过 `host.docker.internal:3425` 访问
+
+未完成：从 `paseo --host` 发起 `run` 时只返回新 workspace，容器内 agent 列表仍为空，容器日志没有 Pi RPC 错误。该 daemon/agent 创建问题需要继续排查，暂不作为 GA 容器运行时证据。
