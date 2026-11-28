@@ -181,3 +181,8 @@ pi: available=true
 
 同时容器内直接执行 `pi --provider magpie --model workbuddy/hy4flash-free --print "只回复 OK"` 返回 `OK`。  
 因此问题确定为 Paseo 0.18.x 的 `createAgent`/Pi provider 集成，不是 Magpie 模型或 QuotaPilot 配置。
+
+## 12. Paseo MCP 线索
+
+在 Paseo 0.18.x 打包代码中确认存在工具目录 `PASEO_TOOL_CATALOG`，其中包含 `create_agent`、`create_workspace`、`list_agents` 等工具定义。  
+但 CLI 层只暴露 `paseo run` / `paseo agent run` 包装器，且该包装器在容器 Pi provider 下停在 workspace 创建阶段。后续排查方向是直接连 Paseo MCP/WS `create_agent` 工具，绕过 CLI `run` 包装器。
