@@ -4,8 +4,15 @@ from __future__ import annotations
 
 import html
 import json
+import math
 from typing import Any
 
+from .burn_advisor import (
+    GCP_SYNC_COMMAND,
+    LEGACY_GCP_SYNC_COMMANDS,
+    LEGACY_WAKEUP_COMMANDS,
+    WAKEUP_COMMAND,
+)
 from .config import RuntimeSecrets, redact_path
 
 GITHUB_REPO_URL = "https://github.com/ppqq521/quotapilot"
@@ -126,6 +133,41 @@ STRINGS: dict[str, dict[str, str]] = {
         "plan_acceptance": "验收",
         "plan_files": "可改文件",
         "plan_alt": "备选",
+        "sec_viz": "可视化总览",
+        "viz_health": "额度健康度",
+        "viz_health_sub": "7 池平均剩余",
+        "viz_pipeline": "编排流水线",
+        "viz_windows": "额度窗口",
+        "viz_signals": "运行信号",
+        "viz_step_goal": "目标输入",
+        "viz_step_dag": "DAG 拆解",
+        "viz_step_route": "能力 × 额度 × 成本",
+        "viz_step_gate": "人工闸门 / 干跑",
+        "viz_urgent": "紧急",
+        "viz_opportunity": "机会",
+        "viz_info": "提示",
+        "viz_live": "在线组件",
+        "viz_roi": "7 天 ROI",
+        "viz_empty_plan": "尚无编排预览",
+        "viz_dag": "DAG 迷你图",
+        "viz_wave": "波次",
+        "viz_reset": "重置",
+        "viz_suggest_only": "仅建议 · 不执行",
+        "view_overview": "总览",
+        "view_orchestration": "编排",
+        "view_ledger": "台账",
+        "viz_radar": "雷达图",
+        "viz_heatmap": "热力图",
+        "viz_cards": "卡片",
+        "viz_pool_map": "算力池视图",
+        "plan_canvas": "DAG 画布",
+        "plan_canvas_hint": "按波次展示节点与派发模型；箭头表示依赖关系",
+        "ledger_title": "价值与成本台账",
+        "ledger_sub": "7 天等效价值、月费、额度分布与任务历史",
+        "ledger_d7": "7 天等效价值",
+        "ledger_month": "月费基数",
+        "ledger_roi": "回本倍数",
+        "ledger_tasks": "历史任务",
     },
     "en": {
         "page_title": "QuotaPilot · Telemetry & Governance Cockpit",
@@ -242,6 +284,41 @@ STRINGS: dict[str, dict[str, str]] = {
         "plan_acceptance": "Acceptance",
         "plan_files": "Writable files",
         "plan_alt": "Alternatives",
+        "sec_viz": "Visual Overview",
+        "viz_health": "Quota Health",
+        "viz_health_sub": "avg remaining across 7 pools",
+        "viz_pipeline": "Orchestration Pipeline",
+        "viz_windows": "Quota Windows",
+        "viz_signals": "Runtime Signals",
+        "viz_step_goal": "Goal",
+        "viz_step_dag": "DAG split",
+        "viz_step_route": "Capability × quota × cost",
+        "viz_step_gate": "Human gate / dry-run",
+        "viz_urgent": "Urgent",
+        "viz_opportunity": "Chance",
+        "viz_info": "Info",
+        "viz_live": "Live components",
+        "viz_roi": "7d ROI",
+        "viz_empty_plan": "No plan preview yet",
+        "viz_dag": "DAG mini-map",
+        "viz_wave": "Wave",
+        "viz_reset": "Reset",
+        "viz_suggest_only": "Suggest only · no execution",
+        "view_overview": "Overview",
+        "view_orchestration": "Orchestration",
+        "view_ledger": "Ledger",
+        "viz_radar": "Radar",
+        "viz_heatmap": "Heatmap",
+        "viz_cards": "Cards",
+        "viz_pool_map": "Pool view",
+        "plan_canvas": "DAG canvas",
+        "plan_canvas_hint": "Nodes and assignments by wave; arrows show dependencies",
+        "ledger_title": "Value & Cost Ledger",
+        "ledger_sub": "7-day equivalent value, monthly baseline, quota split and task history",
+        "ledger_d7": "7d equivalent value",
+        "ledger_month": "Monthly baseline",
+        "ledger_roi": "ROI multiple",
+        "ledger_tasks": "Task history",
     },
 }
 
@@ -367,6 +444,427 @@ function recalcPlan(btn) {
 """
 
 
+_UI2_JS = """
+function switchView(view) {
+  document.body.setAttribute('data-view', view);
+  document.querySelectorAll('.view-tab').forEach(function(btn) {
+    btn.classList.toggle('active', btn.dataset.view === view);
+  });
+  try { sessionStorage.setItem('fleet_view', view); } catch (e) {}
+  try { history.replaceState(null, '', '#' + view); } catch (e) {}
+}
+function switchPoolView(mode) {
+  var host = document.getElementById('poolViews');
+  if (!host) return;
+  host.setAttribute('data-active', mode);
+  document.querySelectorAll('.pool-viz-btn').forEach(function(btn) {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+}
+(function(){
+  try {
+    var v = location.hash.replace('#', '');
+    if (!v) v = sessionStorage.getItem('fleet_view');
+    if (v === 'overview' || v === 'orchestration' || v === 'ledger') switchView(v);
+  } catch (e) {}
+})();
+"""
+
+_VIZ_CSS = """
+  .viz-grid { margin-bottom:0; }
+  .viz-card { display:flex; flex-direction:column; gap:10px; }
+  .viz-card-title { font-size:12px; font-weight:700; color:var(--ink-soft); display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .viz-card-sub { font-size:11px; color:var(--muted); }
+  .viz-donut-wrap { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .viz-donut {
+    width:104px; height:104px; border-radius:50%; flex-shrink:0;
+    display:grid; place-items:center; position:relative;
+    box-shadow:0 0 0 1px var(--line);
+  }
+  .viz-donut::after { content:""; position:absolute; inset:11px; border-radius:50%; background:var(--card); }
+  .viz-donut-val { position:relative; z-index:1; font-size:21px; font-weight:800; letter-spacing:-.04em; }
+  .viz-legend { display:grid; gap:6px; min-width:0; flex:1 1 130px; }
+  .viz-legend-row { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); }
+  .viz-legend-dot { width:8px; height:8px; border-radius:3px; flex-shrink:0; }
+  .viz-legend-row strong { color:var(--ink); font-variant-numeric:tabular-nums; margin-left:auto; }
+  .viz-flow { display:flex; align-items:stretch; gap:5px; flex-wrap:wrap; }
+  .viz-step {
+    flex:1 1 118px; min-width:0; padding:9px 10px; border-radius:10px;
+    background:var(--bg-elev); border:1px solid var(--line);
+  }
+  .viz-step-idx { font-size:10px; color:var(--muted); font-weight:700; }
+  .viz-step-label { font-size:12px; font-weight:700; margin-top:2px; }
+  .viz-step-sub { font-size:10.5px; color:var(--muted); margin-top:3px; overflow-wrap:anywhere; }
+  .viz-arrow { align-self:center; color:var(--muted); font-size:14px; }
+  .viz-window-row { display:grid; grid-template-columns:minmax(0,1fr) 48px; gap:4px 8px; align-items:center; }
+  .viz-window-name { font-size:11.5px; color:var(--ink-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .viz-window-pct { font-size:11px; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink); }
+  .viz-window-track { grid-column:1/-1; height:5px; border-radius:999px; background:var(--line); overflow:hidden; }
+  .viz-window-fill { height:100%; border-radius:999px; }
+  .viz-window-reset { grid-column:1/-1; font-size:10px; color:var(--muted); }
+  .viz-signal-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(92px,1fr)); gap:8px; }
+  .viz-signal { background:var(--bg-elev); border:1px solid var(--line); border-radius:10px; padding:9px 10px; }
+  .viz-signal-val { font-size:18px; font-weight:800; letter-spacing:-.03em; }
+  .viz-signal-label { font-size:10.5px; color:var(--muted); margin-top:2px; }
+  .viz-dag { grid-column:span 12; display:grid; gap:8px; }
+  .viz-dag-lane { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .viz-wave { font-size:10px; font-weight:700; color:var(--muted); min-width:44px; }
+  .viz-node-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .viz-node {
+    background:var(--bg-elev); border:1px solid var(--line); border-radius:9px;
+    padding:5px 9px; display:flex; flex-direction:column; gap:1px; min-width:0;
+  }
+  .viz-node strong { font-size:11.5px; }
+  .viz-node span { font-size:10px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:180px; }
+  @media (max-width:720px) { .viz-dag { grid-column:span 12; } }
+"""
+
+
+_UI2_CSS = """
+  /* Three-page navigation */
+  .view-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 14px; padding:4px; border-radius:12px; background:var(--bg-elev); border:1px solid var(--line); }
+  .view-tab { flex:1 1 120px; text-align:center; padding:8px 12px; border-radius:9px; border:1px solid transparent; background:transparent; color:var(--muted); font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
+  .view-tab:hover { color:var(--ink); background:var(--card-hover); }
+  .view-tab.active { color:var(--ink); background:var(--card); border-color:var(--line-strong); box-shadow:var(--shadow); }
+  .view-page { display:none; }
+  body[data-view="overview"] .view-page[data-view="overview"],
+  body[data-view="orchestration"] .view-page[data-view="orchestration"],
+  body[data-view="ledger"] .view-page[data-view="ledger"] { display:block; }
+
+  /* Pool visualization switcher */
+  .pool-viz-toggle { display:flex; gap:5px; flex-wrap:wrap; }
+  .pool-viz-btn { padding:3px 9px; border-radius:7px; border:1px solid var(--line); background:var(--bg-elev); color:var(--muted); font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
+  .pool-viz-btn.active { color:var(--ink); background:var(--card); border-color:var(--line-strong); }
+  .pool-viz-wrap { display:none; }
+  #poolViews[data-active="radar"] .pool-viz-wrap[data-pool-view="radar"],
+  #poolViews[data-active="heatmap"] .pool-viz-wrap[data-pool-view="heatmap"],
+  #poolViews[data-active="cards"] .pool-viz-wrap[data-pool-view="cards"] { display:block; }
+  .viz-radar-wrap { display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  .viz-radar { width:280px; height:280px; flex-shrink:0; }
+  .viz-radar-legend { display:grid; gap:8px; flex:1 1 220px; }
+  .heat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .heat-tile { border-radius:12px; border:1px solid var(--line); padding:12px; min-width:0; }
+  .heat-tile.tone-ok { background:var(--ok-bg); border-color:rgba(16,185,129,.3); }
+  .heat-tile.tone-warn { background:var(--warn-bg); border-color:rgba(245,158,11,.3); }
+  .heat-tile.tone-danger { background:var(--danger-bg); border-color:rgba(239,68,68,.3); }
+  .heat-tile.tone-info { background:var(--info-bg); border-color:rgba(59,130,246,.3); }
+  .heat-name { font-size:11.5px; color:var(--ink-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .heat-val { font-size:22px; font-weight:800; margin-top:4px; letter-spacing:-.03em; }
+  .heat-bar { height:5px; border-radius:999px; background:var(--line); margin-top:8px; overflow:hidden; }
+  .heat-bar i { display:block; height:100%; border-radius:999px; }
+
+  /* DAG canvas */
+  .dag-canvas { margin-top:12px; border:1px solid var(--line); border-radius:12px; background:var(--bg-elev); padding:10px; overflow:auto; }
+  .dag-canvas-title { font-size:12px; font-weight:700; margin-bottom:2px; }
+  .dag-canvas svg { display:block; min-width:640px; }
+  .dag-canvas text { font-family:inherit; }
+
+  /* Ledger */
+  .ledger-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+  .ledger-stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .ledger-stat-val { font-size:22px; font-weight:800; letter-spacing:-.03em; }
+  .ledger-stat-label { font-size:11px; color:var(--muted); margin-top:3px; }
+"""
+
+
+def render_visual_overview(
+    pools: list[dict[str, Any]],
+    advisor: list[dict[str, Any]],
+    bridges: list[dict[str, Any]],
+    routing: dict[str, Any] | None,
+    plan: dict[str, Any] | None,
+    lens: dict[str, Any] | None,
+    t: dict[str, str],
+    is_en: bool,
+) -> str:
+    """Render dashboard-style visual components derived from existing cockpit data."""
+    e = html.escape
+    numeric = [
+        (str(p.get("title") or p.get("pool") or "—"), float(p["pct"]), str(p.get("pool") or ""))
+        for p in pools
+        if isinstance(p.get("pct"), (int, float))
+    ]
+    avg = sum(v for _, v, _ in numeric) / len(numeric) if numeric else 0.0
+    tone = "danger" if avg < 30 else ("warn" if avg < 60 else "ok")
+
+    legend = []
+    for label, val, pid in sorted(numeric, key=lambda x: x[1], reverse=True)[:3]:
+        dot = "var(--info)" if pid == "gdrive_bus" else _bar_color(pid, val)
+        legend.append(
+            f'<div class="viz-legend-row"><span class="viz-legend-dot" style="background:{dot}"></span>'
+            f'<span>{e(label)}</span><strong>{val:.0f}%</strong></div>'
+        )
+    legend_html = "".join(legend) or f'<div class="viz-card-sub">{e(t["advisor_empty"])}</div>'
+    donut = (
+        '<div class="viz-card viz-donut-wrap">'
+        f'<div class="viz-donut" style="background:conic-gradient(var(--{tone}) 0 {avg:.1f}%, var(--line-strong) {avg:.1f}% 100%)">'
+        f'<span class="viz-donut-val">{avg:.0f}%</span></div>'
+        f'<div class="viz-legend">{legend_html}</div></div>'
+    )
+
+    mode = str((routing or {}).get("mode") or "balanced")
+    mode_txt = mode.upper()
+    goal_txt = str((plan or {}).get("goal") or "—")
+    if len(goal_txt) > 34:
+        goal_txt = goal_txt[:34] + "…"
+    assigns = [a for a in ((plan or {}).get("assignments") or []) if isinstance(a, dict)]
+    step_data = [
+        (t["viz_step_goal"], goal_txt),
+        (t["viz_step_dag"], f'{t["plan_pill_nodes"]}: {len(assigns)}' if plan else "—"),
+        (t["viz_step_route"], mode_txt),
+        (t["viz_step_gate"], t["viz_suggest_only"]),
+    ]
+    steps = []
+    for idx, (label, sub) in enumerate(step_data, 1):
+        steps.append(
+            f'<div class="viz-step"><div class="viz-step-idx">0{idx}</div>'
+            f'<div class="viz-step-label">{e(label)}</div><div class="viz-step-sub">{e(sub)}</div></div>'
+        )
+        if idx < len(step_data):
+            steps.append('<span class="viz-arrow">→</span>')
+    pipeline = f'<div class="viz-flow">{"".join(steps)}</div>'
+
+    windows = []
+    for label, val, pid in numeric[:4]:
+        meta = next((p.get("meta") for p in pools if str(p.get("pool") or "") == pid and isinstance(p.get("meta"), dict)), {})
+        reset = str(meta.get("reset_text") or "—")
+        color = "var(--info)" if pid == "gdrive_bus" else _bar_color(pid, val)
+        windows.append(
+            '<div class="viz-window-row">'
+            f'<span class="viz-window-name">{e(label)}</span><span class="viz-window-pct">{val:.0f}%</span>'
+            f'<div class="viz-window-track"><div class="viz-window-fill" style="width:{max(0.0, min(100.0, val)):.1f}%;background:{color}"></div></div>'
+            f'<div class="viz-window-reset">{e(t["viz_reset"])}: {e(reset)}</div></div>'
+        )
+    windows_html = "".join(windows) or f'<div class="viz-card-sub">{e(t["advisor_empty"])}</div>'
+
+    sev: dict[str, int] = {}
+    for item in advisor:
+        key = str(item.get("severity") or "info")
+        sev[key] = sev.get(key, 0) + 1
+    live = sum(1 for b in bridges if b.get("tone") == "live")
+    roi_txt = "—"
+    if isinstance(lens, dict):
+        try:
+            roi_txt = f'${float(lens.get("d7_usd") or 0):,.0f}'
+        except (TypeError, ValueError):
+            pass
+    signals = [
+        (str(sev.get("urgent", 0)), t["viz_urgent"], "var(--danger-ink)"),
+        (str(sev.get("opportunity", 0)), t["viz_opportunity"], "var(--warn-ink)"),
+        (str(live), t["viz_live"], "var(--ok-ink)"),
+        (roi_txt, t["viz_roi"], "var(--info-ink)"),
+    ]
+    signals_html = "".join(
+        f'<div class="viz-signal"><div class="viz-signal-val" style="color:{color}">{e(val)}</div>'
+        f'<div class="viz-signal-label">{e(label)}</div></div>'
+        for val, label, color in signals
+    )
+
+    dag_html = ""
+    if assigns:
+        wave_of: dict[str, int] = {}
+        for idx, wave in enumerate((plan or {}).get("waves") or [], 1):
+            for nid in wave:
+                wave_of[str(nid)] = idx
+        waves: dict[int, list[str]] = {}
+        for a in assigns:
+            nid = str(a.get("node_id") or "")
+            waves.setdefault(wave_of.get(nid, 1), []).append(nid)
+        lanes = []
+        for wave_no in sorted(waves):
+            nodes = []
+            for nid in waves[wave_no]:
+                a = next((x for x in assigns if str(x.get("node_id") or "") == nid), {})
+                model = f'{a.get("provider", "")}/{a.get("model", "")}' if a.get("provider") else "—"
+                nodes.append(f'<div class="viz-node"><strong>{e(nid)}</strong><span>{e(model)}</span></div>')
+                nodes.append('<span class="viz-arrow">→</span>')
+            if nodes:
+                nodes.pop()
+            lanes.append(
+                f'<div class="viz-dag-lane"><span class="viz-wave">{e(t["viz_wave"])} {wave_no}</span>'
+                f'<div class="viz-node-row">{"".join(nodes)}</div></div>'
+            )
+        dag_html = f'<div class="viz-dag"><div class="viz-card-title">🧭 {e(t["viz_dag"])}</div>{"".join(lanes)}</div>'
+    else:
+        dag_html = f'<div class="viz-dag"><div class="viz-card-sub">{e(t["viz_empty_plan"])}</div></div>'
+
+    return f"""
+  <section class="section" id="vizOverview">
+    <div class="section-head">
+      <h2>📈 {e(t['sec_viz'])}</h2>
+      <span class="pill">{e(t['viz_suggest_only'])}</span>
+    </div>
+    <div class="bento viz-grid">
+      <article class="card viz-card col-4">
+        <div class="viz-card-title">🩺 {e(t['viz_health'])}<span class="viz-card-sub">{e(t['viz_health_sub'])}</span></div>
+        {donut}
+      </article>
+      <article class="card viz-card col-8">
+        <div class="viz-card-title">🧭 {e(t['viz_pipeline'])}<span class="viz-card-sub">{e(t['viz_suggest_only'])}</span></div>
+        {pipeline}
+      </article>
+      <article class="card viz-card col-6">
+        <div class="viz-card-title">⏱️ {e(t['viz_windows'])}</div>
+        {windows_html}
+      </article>
+      <article class="card viz-card col-6">
+        <div class="viz-card-title">📡 {e(t['viz_signals'])}</div>
+        <div class="viz-signal-grid">{signals_html}</div>
+      </article>
+      {dag_html}
+    </div>
+  </section>
+"""
+
+
+def render_pool_visualizations(pools: list[dict[str, Any]], t: dict[str, str], cards_html: str) -> str:
+    """Render radar / heatmap toggles while keeping original cards in the DOM."""
+    e = html.escape
+    ordered = sorted(
+        [p for p in pools if isinstance(p.get("pct"), (int, float))],
+        key=lambda p: _POOL_ORDER.get(str(p.get("pool") or ""), 99),
+    )
+    cx = cy = 130
+    radius = 92
+    rings = []
+    for lvl in (25, 50, 75, 100):
+        pts = []
+        for i in range(len(ordered)):
+            ang = -math.pi / 2 + 2 * math.pi * i / max(1, len(ordered))
+            rr = radius * lvl / 100
+            pts.append(f"{cx + rr * math.cos(ang):.1f},{cy + rr * math.sin(ang):.1f}")
+        rings.append(f'<polygon points="{" ".join(pts)}" fill="none" style="stroke:var(--line)" stroke-width="1"/>')
+
+    axes = []
+    labels = []
+    values = []
+    for i, p in enumerate(ordered):
+        val = max(0.0, min(100.0, float(p.get("pct") or 0)))
+        pid = str(p.get("pool") or "")
+        ang = -math.pi / 2 + 2 * math.pi * i / max(1, len(ordered))
+        ex = cx + radius * math.cos(ang)
+        ey = cy + radius * math.sin(ang)
+        axes.append(f'<line x1="{cx}" y1="{cy}" x2="{ex:.1f}" y2="{ey:.1f}" style="stroke:var(--line)" stroke-width="1"/>')
+        name = str(p.get("title") or p.get("pool") or "—")
+        if len(name) > 11:
+            name = name[:11] + "…"
+        lx = cx + (radius + 22) * math.cos(ang)
+        ly = cy + (radius + 22) * math.sin(ang)
+        anchor = "middle" if abs(math.cos(ang)) < 0.25 else ("start" if math.cos(ang) > 0 else "end")
+        labels.append(
+            f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" font-size="9" style="fill:var(--muted)">{e(name)}</text>'
+        )
+        px = cx + radius * val / 100 * math.cos(ang)
+        py = cy + radius * val / 100 * math.sin(ang)
+        values.append((px, py, pid, val))
+    poly_pts = " ".join(f"{x:.1f},{y:.1f}" for x, y, _, _ in values)
+    dots = "".join(
+        f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" style="fill:{_bar_color(pid, val)}"/>'
+        for x, y, pid, val in values
+    )
+    radar = (
+        '<div class="viz-radar-wrap">'
+        '<svg class="viz-radar" viewBox="0 0 260 260" role="img" aria-label="quota radar">'
+        f'{"".join(rings)}{"".join(axes)}'
+        f'<polygon points="{poly_pts}" style="fill:rgba(16,185,129,.18);stroke:var(--ok)" stroke-width="2"/>'
+        f'{dots}{"".join(labels)}</svg>'
+        '<div class="viz-radar-legend">'
+        + "".join(
+            f'<div class="viz-legend-row"><span class="viz-legend-dot" style="background:{_bar_color(pid, val)}"></span>'
+            f'<span>{e(str(p.get("title") or p.get("pool") or "—"))}</span><strong>{val:.0f}%</strong></div>'
+            for p, (_, _, pid, val) in zip(ordered, values)
+        )
+        + "</div></div>"
+    )
+
+    tiles = []
+    for p in ordered:
+        val = max(0.0, min(100.0, float(p.get("pct") or 0)))
+        pid = str(p.get("pool") or "")
+        tone = "info" if pid == "gdrive_bus" else ("danger" if val < 25 else ("warn" if val < 50 else "ok"))
+        color = "var(--info)" if pid == "gdrive_bus" else _bar_color(pid, val)
+        tiles.append(
+            f'<div class="heat-tile tone-{tone}"><div class="heat-name">{e(str(p.get("title") or p.get("pool") or "—"))}</div>'
+            f'<div class="heat-val">{val:.0f}%</div><div class="heat-bar"><i style="width:{val:.1f}%;background:{color}"></i></div></div>'
+        )
+    heatmap = f'<div class="heat-grid">{"".join(tiles)}</div>' if tiles else f'<div class="viz-card-sub">{e(t["advisor_empty"])}</div>'
+
+    buttons = "".join(
+        f'<button type="button" class="pool-viz-btn{" active" if mode == "radar" else ""}" '
+        f'data-mode="{mode}" onclick="switchPoolView(\'{mode}\')">{e(label)}</button>'
+        for mode, label in (("radar", t["viz_radar"]), ("heatmap", t["viz_heatmap"]), ("cards", t["viz_cards"]))
+    )
+    return f"""
+  <section class="section">
+    <div class="section-head">
+      <h2>📊 {e(t['sec_pools'])} <span class="count-pill">{len(pools)}</span></h2>
+      <div class="pool-viz-toggle">{buttons}</div>
+    </div>
+    <div id="poolViews" data-active="radar">
+      <div class="pool-viz-wrap" data-pool-view="radar"><article class="card">{radar}</article></div>
+      <div class="pool-viz-wrap" data-pool-view="heatmap"><article class="card">{heatmap}</article></div>
+      <div class="pool-viz-wrap" data-pool-view="cards"><div class="bento bento-pools">{cards_html}</div></div>
+    </div>
+  </section>
+"""
+
+
+def render_dag_canvas(plan: dict[str, Any] | None, t: dict[str, str]) -> str:
+    """Render a server-built SVG canvas for the advisory DAG preview."""
+    e = html.escape
+    assigns = [a for a in ((plan or {}).get("assignments") or []) if isinstance(a, dict)]
+    if not assigns:
+        return ""
+    wave_of: dict[str, int] = {}
+    for idx, wave in enumerate((plan or {}).get("waves") or [], 1):
+        for nid in wave:
+            wave_of[str(nid)] = idx
+    waves: dict[int, list[str]] = {}
+    for a in assigns:
+        nid = str(a.get("node_id") or "")
+        waves.setdefault(wave_of.get(nid, 1), []).append(nid)
+    node_w, node_h, gap_x, gap_y = 132, 42, 28, 64
+    max_nodes = max(len(v) for v in waves.values())
+    width = max(760, 20 + max_nodes * node_w + (max_nodes - 1) * gap_x + 20)
+    height = 20 + len(waves) * gap_y + 10
+    pos: dict[str, tuple[float, float]] = {}
+    shapes = []
+    links = []
+    for wi, wave_no in enumerate(sorted(waves)):
+        y = 20 + wi * gap_y
+        for j, nid in enumerate(waves[wave_no]):
+            x = 20 + j * (node_w + gap_x)
+            pos[nid] = (x, y)
+            a = next((z for z in assigns if str(z.get("node_id") or "") == nid), {})
+            model = f'{a.get("provider", "")}/{a.get("model", "")}' if a.get("provider") else "—"
+            if len(model) > 22:
+                model = model[:22] + "…"
+            shapes.append(
+                f'<rect x="{x}" y="{y}" width="{node_w}" height="{node_h}" rx="9" style="fill:var(--card);stroke:var(--line-strong)" stroke-width="1"/>'
+                f'<text x="{x + 9}" y="{y + 17}" font-size="11" font-weight="700" style="fill:var(--ink)">{e(nid)}</text>'
+                f'<text x="{x + 9}" y="{y + 32}" font-size="9" style="fill:var(--muted)">{e(model)}</text>'
+            )
+            if wi > 0:
+                prev_wave = sorted(waves)[wi - 1]
+                prev_list = waves[prev_wave]
+                prev_id = prev_list[min(j, len(prev_list) - 1)]
+                px, py = pos[prev_id]
+                links.append(
+                    f'<line x1="{px + node_w / 2:.1f}" y1="{py + node_h:.1f}" x2="{x + node_w / 2:.1f}" y2="{y:.1f}" '
+                    f'style="stroke:var(--muted)" stroke-width="1.4" marker-end="url(#dagArrow)"/>'
+                )
+    svg = (
+        f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="dag canvas">'
+        '<defs><marker id="dagArrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">'
+        '<path d="M0,0 L0,6 L7,3 z" style="fill:var(--muted)"/></marker></defs>'
+        f'{"".join(links)}{"".join(shapes)}</svg>'
+    )
+    return (
+        f'<div class="dag-canvas" id="dagCanvas"><div class="dag-canvas-title">🧭 {e(t["plan_canvas"])}</div>'
+        f'<div class="viz-card-sub">{e(t["plan_canvas_hint"])}</div>{svg}</div>'
+    )
+
+
 def _fmt_usd(value: Any) -> str:
     try:
         return f"${float(value):.4f}"
@@ -479,6 +977,7 @@ def render_plan_section(plan: dict[str, Any] | None, t: dict[str, str], is_en: b
       <th>{e(t['plan_th_agent'])}</th><th>{e(t['plan_th_pool'])}</th><th>{e(t['plan_th_cost'])}</th><th>{e(t['plan_th_why'])}</th>
     </tr></thead><tbody>{''.join(rows)}</tbody></table></div>
     <div class="actions" style="margin-top:10px"><button class="btn" type="button" onclick="recalcPlan(this)">♻️ {e(t['plan_recalc'])}</button></div>
+    {render_dag_canvas(plan, t)}
     <script type="application/json" id="planData">{data}</script>"""
     return f"""
   <section class="section" id="planSection">
@@ -850,13 +1349,13 @@ def render_cockpit_page(
         sev = html.escape(str(item.get("severity", "info")))
         cmd_hint = str(item.get("command") or "")
         action_btn = ""
-        if cmd_hint == "ultra wakeup" and wakeup_ready:
+        if cmd_hint in (WAKEUP_COMMAND, *LEGACY_WAKEUP_COMMANDS) and wakeup_ready:
             action_btn = (
                 f'<form method="POST" action="/api/wakeup" data-async="1" style="margin:0">'
                 f'{state_inputs}'
                 f'<button type="submit" class="btn xs primary">⚡ {html.escape(t["run_now"])}</button></form>'
             )
-        elif cmd_hint == "ultra sync-gcp-credits" and gcp_sync_ready:
+        elif cmd_hint in (GCP_SYNC_COMMAND, *LEGACY_GCP_SYNC_COMMANDS) and gcp_sync_ready:
             action_btn = (
                 f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">'
                 f'{state_inputs}'
@@ -1055,6 +1554,22 @@ def render_cockpit_page(
 
     plan_section = render_plan_section(plan, t, is_en)
     dispatch_section = render_dispatch_section(executor, plan, is_en)
+    visual_overview = render_visual_overview(pools, advisor, bridges, routing, plan, lens, t, is_en)
+    pool_viz = render_pool_visualizations(pools, t, "".join(pool_cards))
+    d7_val = float(lens.get("d7_usd") or 0) if isinstance(lens, dict) else 0.0
+    roi_val = (d7_val / monthly_price) if monthly_price > 0 else 0.0
+    ledger_html = f"""
+  <section class="section">
+    <div class="section-head"><h2>💰 {html.escape(t['ledger_title'])}</h2></div>
+    <div class="viz-card-sub" style="margin-bottom:10px">{html.escape(t['ledger_sub'])}</div>
+    <div class="ledger-grid">
+      <div class="ledger-stat"><div class="ledger-stat-val">${d7_val:,.2f}</div><div class="ledger-stat-label">{html.escape(t['ledger_d7'])}</div></div>
+      <div class="ledger-stat"><div class="ledger-stat-val">${monthly_price:,.2f}</div><div class="ledger-stat-label">{html.escape(t['ledger_month'])}</div></div>
+      <div class="ledger-stat"><div class="ledger-stat-val">{roi_val:.2f}×</div><div class="ledger-stat-label">{html.escape(t['ledger_roi'])}</div></div>
+      <div class="ledger-stat"><div class="ledger-stat-val">{len(others)}</div><div class="ledger-stat-label">{html.escape(t['ledger_tasks'])}</div></div>
+    </div>
+  </section>
+"""
 
     return f"""<!doctype html>
 <html lang="{ 'en' if is_en else 'zh-CN' }" data-theme="dark">
@@ -1384,9 +1899,11 @@ def render_cockpit_page(
     .star-prompt {{ top:14px; right:12px; left:12px; width:auto; }}
   }}
 {_PLAN_CSS}
+{_VIZ_CSS}
+{_UI2_CSS}
 </style>
 </head>
-<body>
+<body data-view="overview">
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
@@ -1425,42 +1942,52 @@ def render_cockpit_page(
   </div>
 
   {banner_html}
-  {routing_html}
-  {plan_section}
-  {dispatch_section}
 
-  <section class="section">
-    <div class="section-head">
-      <h2>📊 {html.escape(t['sec_pools'])} <span class="count-pill">{len(pools)}</span></h2>
-    </div>
-    <div class="bento bento-pools">{''.join(pool_cards)}</div>
-  </section>
+  <nav class="view-tabs" role="tablist" aria-label="cockpit views">
+    <button type="button" class="view-tab active" data-view="overview" onclick="switchView('overview')">🏠 {html.escape(t['view_overview'])}</button>
+    <button type="button" class="view-tab" data-view="orchestration" onclick="switchView('orchestration')">🧭 {html.escape(t['view_orchestration'])}</button>
+    <button type="button" class="view-tab" data-view="ledger" onclick="switchView('ledger')">💰 {html.escape(t['view_ledger'])}</button>
+  </nav>
 
-  <section class="section">
-    <div class="section-head">
-      <h2>🔥 {html.escape(t['sec_advisor'])} <span class="count-pill">{len(advisor)}</span></h2>
-    </div>
-    {advisor_block}
-  </section>
+  <div class="view-page" data-view="overview">
+    {routing_html}
+    {visual_overview}
+    {pool_viz}
 
-  <section class="section">
-    <div class="section-head">
-      <h2>🧩 {html.escape(t['sec_wheels'])} <span class="count-pill">{len(bridges)}</span></h2>
-    </div>
-    <div class="bento bento-wheels">{''.join(bridge_cards)}</div>
-  </section>
+    <section class="section">
+      <div class="section-head">
+        <h2>🔥 {html.escape(t['sec_advisor'])} <span class="count-pill">{len(advisor)}</span></h2>
+      </div>
+      {advisor_block}
+    </section>
 
-  {awaiting_section}
+    <section class="section">
+      <div class="section-head">
+        <h2>🧩 {html.escape(t['sec_wheels'])} <span class="count-pill">{len(bridges)}</span></h2>
+      </div>
+      <div class="bento bento-wheels">{''.join(bridge_cards)}</div>
+    </section>
 
-  <details class="drawer" {'open' if others else ''}>
-    <summary><span>🗂️ {html.escape(t['sec_history'])}</span><span class="count-pill">{len(others)}</span></summary>
-    <div class="table-wrap"><table><thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead><tbody>{history_rows or f'<tr><td colspan="5">{html.escape(t["no_rows"])}</td></tr>'}</tbody></table></div>
-  </details>
+    {awaiting_section}
+  </div>
 
-  <details class="drawer">
-    <summary><span>🔗 {html.escape(t['sec_matrix'])}</span><span class="count-pill">{len(repos)}</span></summary>
-    <div class="table-wrap"><table><thead><tr><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_path'])}</th><th>{html.escape(t['th_summary'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead><tbody>{repo_rows or f'<tr><td colspan="4">{html.escape(t["no_rows"])}</td></tr>'}</tbody></table></div>
-  </details>
+  <div class="view-page" data-view="orchestration">
+    {plan_section}
+    {dispatch_section}
+  </div>
+
+  <div class="view-page" data-view="ledger">
+    {ledger_html}
+    <details class="drawer" {'open' if others else ''}>
+      <summary><span>🗂️ {html.escape(t['sec_history'])}</span><span class="count-pill">{len(others)}</span></summary>
+      <div class="table-wrap"><table><thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead><tbody>{history_rows or f'<tr><td colspan="5">{html.escape(t["no_rows"])}</td></tr>'}</tbody></table></div>
+    </details>
+
+    <details class="drawer">
+      <summary><span>🔗 {html.escape(t['sec_matrix'])}</span><span class="count-pill">{len(repos)}</span></summary>
+      <div class="table-wrap"><table><thead><tr><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_path'])}</th><th>{html.escape(t['th_summary'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead><tbody>{repo_rows or f'<tr><td colspan="4">{html.escape(t["no_rows"])}</td></tr>'}</tbody></table></div>
+    </details>
+  </div>
 </main>
 
 <aside id="starPrompt" class="star-prompt" role="region" aria-label="GitHub Star">
@@ -1663,6 +2190,7 @@ function copyModelId(text) {{
   _writeClipboard(text, () => showToast(COPIED_LABEL + ': ' + text, true));
 }}
 {_PLAN_JS}
+{_UI2_JS}
 {_DISPATCH_JS}document.querySelectorAll('form[data-async="1"]').forEach((form) => {{
   form.addEventListener('submit', async (ev) => {{
     ev.preventDefault();

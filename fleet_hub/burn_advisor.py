@@ -8,6 +8,13 @@ from typing import Any
 
 from .config import RuntimeSecrets
 
+# CLI 的 pro / fleet / ultra 三个入口完全等价（同一 cli_entry:main）。
+# 前端统一展示 pro：既兼容 Pro 也兼容 Ultra 订阅，不再把建议命令绑死在 ultra 上。
+WAKEUP_COMMAND = "pro wakeup"
+GCP_SYNC_COMMAND = "pro sync-gcp-credits"
+LEGACY_WAKEUP_COMMANDS = frozenset({"ultra wakeup", "fleet wakeup"})
+LEGACY_GCP_SYNC_COMMANDS = frozenset({"ultra sync-gcp-credits", "fleet sync-gcp-credits"})
+
 
 def _as_float(val: Any) -> float | None:
     return float(val) if isinstance(val, (int, float)) else None
@@ -154,7 +161,7 @@ def build_burn_recommendations(
                 "title_en": f"Claude Opus / Sonnet 5.5 is {c5_5h_pct:.0f}% idle ({reset_en}{c5_wk_note_en}){gem_note_en}",
                 "action": "立即把编码、Review、重构线程在 Paseo 或 Antigravity 切换到 Claude Opus 5.5，零损耗保护 Gemini 周池。",
                 "action_en": "Switch coding, reviews, and threads in Paseo / Antigravity to Claude 5.5 to protect Gemini Weekly.",
-                "command": "ultra wakeup",
+                "command": WAKEUP_COMMAND,
             }
         )
     elif gem_has_5h and isinstance(gem_eff_pct, (int, float)) and isinstance(c5_eff_pct, (int, float)) and gem_eff_pct >= 45.0 and c5_eff_pct >= 45.0:
@@ -177,7 +184,7 @@ def build_burn_recommendations(
                 "title_en": title_en,
                 "action": "当前账号同时具备 5h 与周滚动额度：可在 Paseo 中并行使用 Gemini 与 Claude，兼顾高频刷新与周上限。",
                 "action_en": "This account exposes both 5h and weekly windows—run Gemini and Claude threads in parallel while respecting both limits.",
-                "command": "ultra wakeup",
+                "command": WAKEUP_COMMAND,
             }
         )
 
@@ -260,7 +267,7 @@ def build_burn_recommendations(
                         if eg_end
                         else "Click Auto-Sync GCP Credits on the card to refresh deductions."
                     ),
-                    "command": "ultra sync-gcp-credits",
+                    "command": GCP_SYNC_COMMAND,
                 }
             )
     elif paid.get("badge_tone") == "muted":
@@ -273,7 +280,7 @@ def build_burn_recommendations(
                 "title_en": "GCP / Developer Paid API credits not synced yet",
                 "action": "点卡片上的「自动读取 GCP 赠金」自动汇总账单，或在 ⚙️ 中按账户实际赠金校准。",
                 "action_en": "Click Auto-Sync GCP Credits to aggregate billing, or calibrate the exact grant amount in Settings.",
-                "command": "ultra sync-gcp-credits",
+                "command": GCP_SYNC_COMMAND,
             }
         )
     elif isinstance(paid_meta.get("remaining_usd"), (int, float)) and float(paid_meta["remaining_usd"]) >= 5.0:
@@ -288,7 +295,7 @@ def build_burn_recommendations(
                 "title_en": f"Paid API credits: ${rem_usd:.2f} / ${bud_usd:.0f} left (manual baseline)",
                 "action": "点击驾驶舱卡片上的「自动读取 GCP 赠金」可自动算出 VPS 等云消费后的真实可用余额。",
                 "action_en": "Click Auto-Sync GCP Credits to verify real grant balances after VPS & cloud spend.",
-                "command": "ultra sync-gcp-credits",
+                "command": GCP_SYNC_COMMAND,
             }
         )
     elif paid.get("pool") == "paid_gemini_api" and paid_meta.get("budget_usd", 0) <= 0:
@@ -301,7 +308,7 @@ def build_burn_recommendations(
                 "title_en": "Paid API Key configured; GCP credit grants not synced",
                 "action": "点击「自动读取 GCP 赠金」即可自动抓取所有生效赠金明细与剩余美元。",
                 "action_en": "Click Auto-Sync GCP Credits to fetch active grant balances and expiration dates.",
-                "command": "ultra sync-gcp-credits",
+                "command": GCP_SYNC_COMMAND,
             }
         )
 

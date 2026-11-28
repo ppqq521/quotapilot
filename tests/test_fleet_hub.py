@@ -32,7 +32,12 @@ from fleet_hub.agy_quota_probe import (
 )
 from fleet_hub.approval_md import process_markdown_decisions, render_approval_center
 from fleet_hub.bridges import check_github_starred, collect_bridge_statuses, star_github_repo
-from fleet_hub.burn_advisor import build_burn_recommendations, compute_routing_verdict
+from fleet_hub.burn_advisor import (
+    GCP_SYNC_COMMAND,
+    WAKEUP_COMMAND,
+    build_burn_recommendations,
+    compute_routing_verdict,
+)
 from fleet_hub.cockpit import CockpitServer
 from fleet_hub.cockpit_ui import render_cockpit_page
 from fleet_hub.config import RuntimeSecrets, mask_email, save_settings_patch
@@ -336,6 +341,12 @@ class TestFleetHub(unittest.TestCase):
         self.assertGreaterEqual(len(advice), 4)
         self.assertEqual(advice[0]["severity"], "urgent")
         self.assertIn("Claude Opus / Sonnet 5.5", advice[0]["title"])
+
+        # Pro/Ultra 兼容：建议命令统一走 pro，不再暴露 ultra 专属入口
+        commands = {a.get("command") for a in advice}
+        self.assertIn(WAKEUP_COMMAND, commands)
+        self.assertIn(GCP_SYNC_COMMAND, commands)
+        self.assertFalse(any(str(c).startswith("ultra ") for c in commands))
 
     def test_bridges_and_apprise_url_derivation(self) -> None:
         sec = RuntimeSecrets(
@@ -762,7 +773,7 @@ class TestFleetHub(unittest.TestCase):
                             "title_en": "Claude 5.5 is 100% idle",
                             "action": "中文动作",
                             "action_en": "Switch idle bots to Claude 5.5",
-                            "command": "ultra wakeup",
+                            "command": WAKEUP_COMMAND,
                         }
                     ],
                     "routing": routing,
@@ -801,6 +812,8 @@ class TestFleetHub(unittest.TestCase):
                         self.assertIn("table-wrap", page)
                         self.assertIn("/api/rebalance", page)
                         self.assertIn("/api/wakeup", page)
+                        self.assertIn('<code class="cmd-code">pro wakeup</code>', page)
+                        self.assertNotIn("ultra wakeup", page)
 
                     req_wake = urllib.request.Request(
                         f"http://127.0.0.1:{port}/api/wakeup",
@@ -825,6 +838,70 @@ class TestFleetHub(unittest.TestCase):
             finally:
                 c.shutdown()
                 t.join(timeout=2)
+
+    def test_visual_overview_components_render(self) -> None:
+        sec = RuntimeSecrets()
+        pools = [
+            {"pool": "agy_claude_5h", "title": "Claude 5h", "pct": 80.0, "meta": {"reset_text": "4h 后重置"}},
+            {"pool": "flow_credits", "title": "Flow 积分", "pct": 30.0, "meta": {"reset_text": "月底清零"}},
+        ]
+        advisor = [{"severity": "urgent", "pool": "测试", "title": "测试建议", "action": "执行", "command": "pro wakeup"}]
+        bridges = [{"id": "paseo", "name": "Paseo", "tone": "live", "status": "Running", "detail": "ok"}]
+        plan = {
+            "goal": "给 /api/plan 加限流",
+            "assignments": [
+                {"node_id": "n1", "provider": "codex", "model": "gpt-6.2-sol"},
+                {"node_id": "n2", "provider": "claude", "model": "sonnet-5-5"},
+            ],
+            "waves": [["n1"], ["n2"]],
+        }
+        page = render_cockpit_page(
+            runtime=sec,
+            csrf_token="csrf-1",
+            awaiting=[],
+            others=[],
+            pools=pools,
+            advisor=advisor,
+            bridges=bridges,
+            repos=[],
+            routing={"mode": "5h_harvest"},
+            plan=plan,
+            lens={"d7_usd": 410.0},
+            capabilities={"wakeup_cli": True, "gcp_sync_cli": True},
+            lang="zh",
+        )
+        self.assertIn('id="vizOverview"', page)
+        self.assertIn("viz-donut", page)
+        self.assertIn("conic-gradient", page)
+        self.assertIn("viz-flow", page)
+        self.assertIn("DAG 迷你图", page)
+        self.assertIn("codex/gpt-6.2-sol", page)
+        self.assertIn("80%", page)
+
+        # Three-page layout + pool radar/heatmap + DAG canvas
+        self.assertIn('class="view-tabs"', page)
+        for view in ("overview", "orchestration", "ledger"):
+            self.assertIn(f'data-view="{view}"', page)
+        self.assertIn("switchView(", page)
+        self.assertIn('id="poolViews"', page)
+        self.assertIn("viz-radar", page)
+        self.assertIn("heat-grid", page)
+        self.assertIn("switchPoolView(", page)
+        self.assertIn('id="dagCanvas"', page)
+        self.assertIn("<svg viewBox", page)
+
+        empty_page = render_cockpit_page(
+            runtime=sec,
+            csrf_token="csrf-1",
+            awaiting=[],
+            others=[],
+            pools=pools,
+            advisor=advisor,
+            bridges=bridges,
+            repos=[],
+            lang="zh",
+        )
+        self.assertIn('class="viz-dag"><div class="viz-card-sub">尚无编排预览', empty_page)
 
     def test_optional_bot_and_cli_buttons_gated_cleanly(self) -> None:
         sec = RuntimeSecrets(openmausbot_url="http://127.0.0.1:65531", paseo_url="http://127.0.0.1:6767")
@@ -958,8 +1035,8 @@ class TestFleetHub(unittest.TestCase):
                 }
             ],
             advisor=[
-                {"severity": "info", "pool": "5h", "title": "Wakeup", "action": "Run", "command": "ultra wakeup"},
-                {"severity": "info", "pool": "GCP", "title": "Sync", "action": "Run", "command": "ultra sync-gcp-credits"},
+                {"severity": "info", "pool": "5h", "title": "Wakeup", "action": "Run", "command": WAKEUP_COMMAND},
+                {"severity": "info", "pool": "GCP", "title": "Sync", "action": "Run", "command": GCP_SYNC_COMMAND},
             ],
             bridges=[
                 {"id": "paseo", "name": "Paseo", "tone": "muted", "status": "Not Installed", "detail": "-", "action_url": "", "cli_installed": False},

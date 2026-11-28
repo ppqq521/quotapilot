@@ -40,11 +40,11 @@ Installs `ultra`/`fleet` CLI + `getpaseo/paseo` + `Aoike123/agy-lens` + `vercel-
 
 ## 3. Auto-Sync Google Cloud Credits (API + VPS + Cloud Spend)
 
-Google Cloud Billing CLI does not expose promotional Developer Program credit balances without BigQuery export. `ultra` solves this cleanly with a headless **GCP Billing Credits Probe**:
+Google Cloud Billing CLI does not expose promotional Developer Program credit balances without BigQuery export. `pro` solves this cleanly with a headless **GCP Billing Credits Probe**:
 
-1. Click **🔄 Auto-Sync GCP Credits** directly on the **Google Cloud / Gemini 赠金池** card in `http://127.0.0.1:7788` (or run `ultra sync-gcp-credits`).
-   - If your browser profile is not signed into Google Cloud Console yet, run **`ultra gcp-login`** once to sign in.
-2. `ultra` automatically reads all `Available` credit grants (filtering out `Expired` welcome credits), sums remaining vs original USD (automatically capturing VPS/GCE/Cloud Run/API deductions!), finds the earliest-expiring tranche, and renders a collapsible breakdown inside the card.
+1. Click **🔄 Auto-Sync GCP Credits** directly on the **Google Cloud / Gemini 赠金池** card in `http://127.0.0.1:7788` (or run `pro sync-gcp-credits`; `ultra` / `fleet` are equivalent aliases).
+   - If your browser profile is not signed into Google Cloud Console yet, run **`pro gcp-login`** once to sign in.
+2. `pro` automatically reads all `Available` credit grants (filtering out `Expired` welcome credits), sums remaining vs original USD (automatically capturing VPS/GCE/Cloud Run/API deductions!), finds the earliest-expiring tranche, and renders a collapsible breakdown inside the card.
 3. Prefer manual calibration instead? Click **✏️ Calibrate** to choose presets (`Pro $10`, `Ultra $50`, `Ultra 20x $100`) or enter your remaining USD offset manually.
 
 ---
@@ -112,8 +112,8 @@ On macOS, Accessibility (`AX`) permissions are evaluated per **launching host ap
 
 ## 8. Daily Operating Rhythm to Maximize Ultra Value
 
-1. **Morning 5h Warmup**: Run `ultra wakeup` (or schedule a `08:00` cron) so your **5-hour Claude Opus 5.5 / Sonnet 5.5** clock starts early (`08:00`, `13:00`, `18:00` = 3 full cycles/day).
-2. **Work Primarily in Paseo + `:7788` Cockpit**: Check `http://127.0.0.1:7788` or `ultra status`:
+1. **Morning 5h Warmup**: Run `pro wakeup` (or schedule a `08:00` cron) so your **5-hour Claude Opus 5.5 / Sonnet 5.5** clock starts early (`08:00`, `13:00`, `18:00` = 3 full cycles/day).
+2. **Work Primarily in Paseo + `:7788` Cockpit**: Check `http://127.0.0.1:7788` or `pro status` (`ultra` / `fleet` aliases work identically):
    - Route coding/review threads in **Paseo** onto **Claude 5.5** whenever its 5h pool is `100%` and Gemini weekly `< 40%`.
    - Drain expiring **Flow credits** and **Colab CU** during the last week of each month.
    - Run **Batch API** (50% discount) around the 24th if Paid API / GCP credits remain unused.

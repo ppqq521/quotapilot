@@ -40,7 +40,7 @@ Because **`Paseo (:6767)`** natively handles mobile & desktop coding, Mac termin
 2. **`QuotaPilot (:7788)` (Cross-Pool Telemetry & Governance Plane)**:
    - Aggregates live balances across all 7 Google AI Ultra pools (`<15ms` cached per privacy mode, pre-warmed by `daemon.py`).
    - Runs zero-token `compute_routing_verdict()` so you immediately see when `Claude 5.5 (5h)` is 100% idle while `Gemini Weekly` is low.
-   - Hosts operational tools missing from Paseo: `ultra sync-gcp-credits` (Playwright grant table probe), `ultra wakeup`, `secrets.env` calibration, Privacy Mask screenshots, `Apprise` lock-screen alerts, and Yellow-Zone `--no-ff` merges to `main`.
+   - Hosts operational tools missing from Paseo: `pro sync-gcp-credits` (Playwright grant table probe), `pro wakeup`, `secrets.env` calibration, Privacy Mask screenshots, `Apprise` lock-screen alerts, and Yellow-Zone `--no-ff` merges to `main`.
 3. **`OpenMausBot (:8799)` (Strictly Optional Add-On)**: Enable only when you want unattended scheduled sentinels (`prune: true`, slim 2-bot team: `Ultra Chief` + `VPS Cloud Scout`) or a 24/7 containerized BYO Linux VPS. Runs on your **included Antigravity 5h pool** (`$0` GCP credits) unless switched to an API key.
 
 ## Deep Modules & Seams
