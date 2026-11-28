@@ -6,7 +6,7 @@
 FROM node:22-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends lbzip2 && rm -rf /var/lib/apt/lists/*
-RUN npm install -g @getpaseo/cli@0.18.1 @earendil-works/pi-coding-agent@1.7.0
+RUN npm install -g @getpaseo/cli@0.18.1 @earendil-works/pi-coding-agent@1.7.0 @openai/codex@0.172.0
 
 RUN mkdir -p /data
 ENV PASEO_HOME=/data

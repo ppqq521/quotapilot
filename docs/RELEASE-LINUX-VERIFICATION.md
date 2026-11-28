@@ -251,3 +251,32 @@ initialPrompt: initialPrompt is required
 
 所有合法 provider/model 组合在有初始 prompt 时均触发 `RemoteDisconnected`。  
 可确认问题与具体模型 ID 无关，属于 Paseo Pi provider 启动/首次 prompt 路径。
+
+## 18. Codex/Magpie 替代路径
+
+已构建并测试 `quotapilot-paseo:0.18.1-codex-magpie`：
+
+- 安装 `@openai/codex@0.172.0`
+- 注入：
+  - `OPENAI_BASE_URL=http://host.docker.internal:3425/v1`
+  - `OPENAI_API_KEY` / `CODEX_API_KEY` 已设置
+- `paseo status` 显示 `codex: available=true`
+
+直接执行：
+
+```bash
+codex exec --skip-git-repo-check -m group/workbuddy "Reply OK only"
+```
+
+90 秒内无响应，未产生可用输出。说明 Codex CLI 对 Magpie OpenAI-compatible 接口的调用路径不适合作为当前替代方案。
+
+当前容器内已验证可用路径仍是：
+
+```bash
+pi --provider magpie --model workbuddy/hy4flash-free --print "..." → OK
+```
+
+Paseo 创建 agent 的两条候选路径仍未打通：
+
+- Pi provider：非空 initial prompt 导致 daemon/MCP 连接断开
+- Codex provider：CLI 调用 Magpie 代理无响应
