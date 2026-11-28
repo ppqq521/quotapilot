@@ -36,4 +36,12 @@ sqlite3 <db> ".backup '<backup>'"
 
 ## 3. 未执行项
 
-本次未执行 wheel 版本降级重装；需在 GA 发布前用真实 PyPI/local artifact 再演练 `2.4.0 → 2.3.0 → 2.4.0`。
+已用本地 artifact 完成 wheel 版本降级重装：
+
+```text
+从提交 14f5bbb 构建 quotapilot-2.3.0 wheel
+安装 2.3.0 → importlib.metadata.version = 2.3.0
+强制重装 2.4.0 → importlib.metadata.version = 2.4.0
+```
+
+结论：版本降级与恢复路径可用。
