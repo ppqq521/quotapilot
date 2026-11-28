@@ -9,7 +9,7 @@
 - **Part A 品牌化已完成**：显示名 `QuotaPilot`；技术标识保持不变（`fleet_hub` 包、`FLEET_*` 环境变量、`pro`/`fleet`/`ultra` CLI、`~/.config/pro-maximizer`、`FleetDB`）。
 - **Phase 0 深度调研已完成**：`fleet_hub/deep_research/`（gpt-researcher，懒加载）+ `pro research "<query>"` + `POST /api/research` + `research_reports` 表。
 - **Phase A/B/C/D(MVP) 均已合并 `main`**：建议式路由、半自动执行、价值台账/调度、沙箱策略、`/metrics`、事件通知、学习闭环、多机发现均已落地；真跑沙箱强制执行、审批 SHA 绑定和官方 Paseo 容器 Agent E2E 均已在 v1.0 GA 验证流程中完成。
-- **单测**：151 项（v1.0 候选前实测全绿；候选 SHA 与结果记入发布日志）。
+- **单测**：152 项（v1.0 候选前实测全绿；候选 SHA 与结果记入发布日志）。
 - **发布方案**：v1.0 GA 范围、准入、排期与回滚见 `docs/RELEASE-PLAN.md`；Codex 审核见 `docs/RELEASE-PLAN-REVIEW.md`。
 
 ## 运行 / 测试

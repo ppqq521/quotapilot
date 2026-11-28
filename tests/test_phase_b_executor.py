@@ -14,7 +14,7 @@ from unittest import mock
 
 from fleet_hub import executor as ex
 from fleet_hub import verifier as vf
-from fleet_hub.config import RuntimeSecrets
+from fleet_hub.config import RuntimeSecrets, scrub_env
 from fleet_hub.db import FleetDB
 
 
@@ -213,6 +213,14 @@ class TestExecutorDryRun(unittest.TestCase):
             ex.release_budget(db, "r1")
             self.assertEqual(db.get_meta("exec_budget:r1"), "")
 
+    def test_scrub_env_removes_common_cloud_and_bot_tokens(self) -> None:
+        cleaned = scrub_env({
+            "PATH": "/bin", "HOME": "/tmp", "GITHUB_TOKEN": "x", "HF_TOKEN": "x",
+            "AWS_SECRET_ACCESS_KEY": "x", "FLEET_NOTIFY_URLS": "tgram://x",
+            "OPENAI_API_KEY": "x", "SSH_AUTH_SOCK": "/tmp/sock", "KEEP_ME": "ok",
+        }, keep=("KEEP_ME",))
+        self.assertEqual(cleaned, {"PATH": "/bin", "HOME": "/tmp", "KEEP_ME": "ok"})
+
     def test_kill_reconciles_all_runs_and_keeps_unconfirmed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             db = FleetDB(Path(td) / "kill.sqlite")
@@ -245,6 +253,22 @@ class TestExecutorDryRun(unittest.TestCase):
             self.assertEqual(first["status"], "killed")
             self.assertEqual(last["status"], "killed_pending_stop")
             self.assertEqual(last["nodes"]["n"]["state"], "stop_unconfirmed")
+
+            class RetryClient:
+                def __init__(self) -> None:
+                    self.stopped: list[str] = []
+
+                def stop(self, agent_id: str, delete: bool = False) -> None:
+                    self.stopped.append(agent_id)
+
+            retry = RetryClient()
+            result2 = ex.engage_kill(db, client=retry)
+            self.assertTrue(result2["ok"], result2)
+            self.assertEqual(retry.stopped, ["a054"])
+            final = ex.get_run(db, "r054")
+            assert final
+            self.assertEqual(final["status"], "killed")
+            self.assertEqual(final["nodes"]["n"]["state"], "killed")
 
     def test_kill_switch_blocks_and_releases(self):
         with tempfile.TemporaryDirectory() as td:

@@ -628,6 +628,7 @@ def _launch(run: dict[str, Any], nid: str, *, client: Any, db: Any, secrets: Run
         node.update(state="failed", note=f"launch failed: {exc}")
         return
     run["spent_real_usd"] += cost
+    node["charged_cost"] = cost
     run["agents_launched"] += 1
     node.update(state="running", agent_id=created.get("id", ""), worktree=created.get("cwd", ""),
                 branch=call.branch, launched_at=_now(), note="")
@@ -668,6 +669,16 @@ def _finalize(run: dict[str, Any], nid: str, agent_status: dict[str, Any], *, db
     wt = str(Path(wt).expanduser()) if wt else ""
     wt = _map_worktree_path(wt, secrets)
     node["worktree"] = wt
+    actual = agent_status.get("actual_cost_usd")
+    if actual is not None:
+        try:
+            actual_cost = float(actual)
+            if math.isfinite(actual_cost):
+                previous = float(node.get("charged_cost") or 0.0)
+                run["spent_real_usd"] = max(0.0, float(run.get("spent_real_usd") or 0.0) + actual_cost - previous)
+                node["charged_cost"] = actual_cost
+        except (TypeError, ValueError):
+            pass
     read_only = a.get("type") in READ_ONLY_TYPES
     if agent_status.get("status") in ("error", "failed", "stopped"):
         result = VerifyResult(False, "agent ended in error state")
@@ -940,9 +951,18 @@ def engage_kill(db: Any, *, client: Any = None, secrets: RuntimeSecrets | None =
                         node.update(state="stop_unconfirmed", note=f"kill stop failed: {exc}")
                     if db.get_task(node["task_id"]):
                         db.update_task_fields(node["task_id"], status="FAILED", revision_note=node["note"][:500])
-                elif node["state"] in ("pending", "stop_unconfirmed"):
-                    if node["state"] == "stop_unconfirmed":
+                elif node["state"] == "stop_unconfirmed" and node.get("agent_id"):
+                    agent_id = node["agent_id"]
+                    try:
+                        client.stop(agent_id, delete=hard)
+                        stopped.append(agent_id)
+                        node.update(state="killed", note="killed by kill switch (retry)")
+                    except ExecutorError as exc:
+                        errors.append(f"{agent_id}: {exc}")
+                        unconfirmed.append(agent_id)
                         has_unconfirmed = True
+                        node.update(state="stop_unconfirmed", note=f"kill stop failed: {exc}")
+                elif node["state"] == "pending":
                     node.update(state="killed", note="killed by kill switch")
             run["status"] = "killed_pending_stop" if has_unconfirmed else "killed"
             save_run(db, run)

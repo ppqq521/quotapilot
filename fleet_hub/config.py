@@ -94,8 +94,17 @@ PLAYWRIGHT_BROWSERS_DIR = os.environ.get(
 )
 
 
-_ENV_CONFLICT_RE = re.compile(r"(_API_KEY|_AUTH_TOKEN|OAUTH.*TOKEN)$", re.IGNORECASE)
-_ENV_CONFLICT_EXACT = frozenset({"ANTHROPIC_BASE_URL"})  # the fake-claude (deepseek) tunnel
+_ENV_CONFLICT_RE = re.compile(
+    r"(API_KEY|AUTH_TOKEN|OAUTH.*TOKEN|(^|_)TOKEN($|_)|(^|_)SECRET($|_)|"
+    r"(^|_)PASSWORD($|_)|(^|_)CREDENTIAL(S)?($|_)|(^|_)KEY($|_))",
+    re.IGNORECASE,
+)
+_ENV_CONFLICT_EXACT = frozenset({
+    "ANTHROPIC_BASE_URL", "SSH_AUTH_SOCK", "FLEET_NOTIFY_URLS",
+    "GOOGLE_APPLICATION_CREDENTIALS", "DATABASE_URL",
+    "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+    "GITHUB_TOKEN", "HF_TOKEN",
+})
 
 
 def scrub_env(env: "os._Environ[str] | dict[str, str]", keep: "tuple[str, ...] | list[str] | set[str] | frozenset[str]" = ()) -> dict[str, str]:
