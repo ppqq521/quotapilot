@@ -6,10 +6,11 @@
 - 本地驾驶舱：`http://127.0.0.1:7788`（仅 loopback，CSRF+Origin）。
 
 ## 当前状态（务必先读）
-- **Part A 品牌化已完成**：显示名 `QuotaPilot`；技术标识保持不变（`fleet_hub` 包、`FLEET_*` 环境变量、`pro`/`fleet` CLI、`~/.config/pro-maximizer`、`FleetDB`）。
+- **Part A 品牌化已完成**：显示名 `QuotaPilot`；技术标识保持不变（`fleet_hub` 包、`FLEET_*` 环境变量、`pro`/`fleet`/`ultra` CLI、`~/.config/pro-maximizer`、`FleetDB`）。
 - **Phase 0 深度调研已完成**：`fleet_hub/deep_research/`（gpt-researcher，懒加载）+ `pro research "<query>"` + `POST /api/research` + `research_reports` 表。
-- **Phase A（建议式路由）已在分支 `phase-a-router` 完成**：`pro plan "<goal>" [--json]` · `POST/GET /api/plan` · 驾驶舱「自动编排预览」；只出计划，不执行（`executed=false`）。
-- 单测：**110 项全绿**（`python -m unittest discover -s tests -v`；含 `tests/test_phase_a_router.py`）。
+- **Phase A/B/C/D(MVP) 均已合并 `main`**：建议式路由、半自动执行、价值台账/调度、沙箱策略、`/metrics`、事件通知、学习闭环、多机发现均已落地；真跑沙箱强制执行与审批 SHA 绑定仍在 v1.0 GA 发布流程中推进。
+- **单测**：117 项（v1.0 候选前实测全绿；候选 SHA 与结果记入发布日志）。
+- **发布方案**：v1.0 GA 范围、准入、排期与回滚见 `docs/RELEASE-PLAN.md`；Codex 审核见 `docs/RELEASE-PLAN-REVIEW.md`。
 
 ## 运行 / 测试
 ```bash
@@ -34,8 +35,7 @@ pro research "主题" --json                          # 深度调研（用你自
 - `worktree.py` 隔离 worktree + Red-Zone hook + 审批合入 · `triage.py` 分诊 + 收割提醒
 - `deep_research/` 调研适配层（base + gpt-researcher）· `cli.py` 命令入口
 
-## 下一步路线（详见 `docs/ROADMAP.md`）
-- **Phase A**（建议式路由，不执行）：`intake → taskgraph(DAG) → agent_registry(Paseo profiles/models) → router(能力×额度×真实成本)` + 驾驶舱「自动编排预览」。
-- **Phase B**：`executor`→Paseo（默认 dry-run）+ `verifier` + 黄区审批 + 成本上限/一键 kill。
-- **Phase C**：`scheduler`（配额/非高峰）+ 在线学习校准 + `value_ledger` ROI + 多机舰队。
-- **Phase D**（生产化/上线就绪）：真跑 rollout + 沙箱隔离 + `/metrics` 可观测 + 学习闭环实跑 + 多机 + v1.0 发布。
+## 下一步路线（详见 `docs/ROADMAP.md` 与 `docs/RELEASE-PLAN.md`）
+- **v1.0 GA（当前）**：macOS/Linux 单机、显式 `assisted`、强制沙箱、人工合并；补齐真跑闭环、Agent/verifier 沙箱边界、固定 SHA 审批、跨进程 kill/恢复、预算预留、调研运行时验证、发布工件与回滚演练。
+- **Phase A/B/C/D(MVP)**：能力已落地；以「已有实现 / 已通过真实环境验证 / 预览」三态记录，不再把已合并阶段写成待办。
+- **v1.1（GA 后）**：真 `auto`、真实调度触发、多机跨 host 派发、在线学习 LinUCB / 成本回归、Grafana 面板与 Windows 支持。

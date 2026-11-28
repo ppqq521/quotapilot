@@ -98,13 +98,14 @@ pro daemon      # 打开 http://127.0.0.1:7788
 - **Phase A 建议式路由** ✅ 已合并 `main` · `pro plan` / `/api/plan`
 - **Phase B 半自动执行** ✅ 已合并 `main` · `pro dispatch` + verifier + 黄区审批
 - **Phase C 全自动 + 学习 + 多机** ✅ 已合并 `main` · `pro value` / `pro schedule`
-- **Phase D 生产化/上线就绪** 🌿 下一阶段 · 真跑灰度 / 沙箱 / 可观测 / 多机 / v1.0
+- **Phase D 生产化 MVP** ✅ 已合并 `main` · 沙箱策略 / `/metrics` / 事件通知 / 学习闭环 / 多机发现
+- **QuotaPilot v1.0 GA** 🚧 进行中 · 范围与准入见 [`docs/RELEASE-PLAN.md`](docs/RELEASE-PLAN.md)
 
-详见 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
+详见 [`docs/ROADMAP.md`](docs/ROADMAP.md) 与 [`docs/RELEASE-PLAN.md`](docs/RELEASE-PLAN.md)。
 
 ## 🤝 贡献 & 许可
 
-欢迎 Issue / PR；提交前请跑 `python3 -m unittest discover -s tests -v`（当前 **110 项**）。规则见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
+欢迎 Issue / PR；提交前请跑 `python3 -m unittest discover -s tests -v`（v1.0 候选前为 **117 项**，候选 SHA 与实测结果记入发布日志）。规则见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
 
 本项目受 **Google AI Ultra Maximizer**（<https://github.com/IMYin/google-ultra-maximizer>，MIT）启发并衍生，原始版权按 MIT 保留在 [`LICENSE`](LICENSE)，致谢见 [`CREDITS.md`](CREDITS.md)。**MIT License** © QuotaPilot Contributors。
 

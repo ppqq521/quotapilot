@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quotapilot"
-version = "2.3.0"
+version = "2.4.0"
 description = "Plan-aware control plane and live quota telemetry cockpit for Google AI Pro subscriptions."
 readme = "README.md"
 license = {text = "MIT"}

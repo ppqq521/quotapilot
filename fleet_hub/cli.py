@@ -473,7 +473,7 @@ def cmd_rebalance(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="pro", description="QuotaPilot (QuotaPilot v2.3)")
+    parser = argparse.ArgumentParser(prog="pro", description="QuotaPilot v1.0 GA (package 2.4.0)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_scan = sub.add_parser("scan", help="Scan AI-Projects once")

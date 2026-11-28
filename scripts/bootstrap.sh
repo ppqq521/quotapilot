@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Turnkey idempotent bootstrapper for QuotaPilot (QuotaPilot v2.3)
+# Turnkey idempotent bootstrapper for QuotaPilot v1.0 GA (package 2.4.0)
 # Usage: ./scripts/bootstrap.sh [--minimal | --with-wheels | --with-skills | --all] [--start-service]
 set -euo pipefail
 
