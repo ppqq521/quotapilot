@@ -24,7 +24,7 @@ import subprocess
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from .config import RuntimeSecrets, resolve_tool_bin, wrap_cmd
 from .taskgraph import TASK_TYPES
@@ -393,9 +393,16 @@ def build_capability_matrix(
     catalog: PaseoCatalog | None = None,
     *,
     feedback: dict[tuple[str, str, str], float] | None = None,
+    exclude_providers: Iterable[str] | None = None,
 ) -> CapabilityMatrix:
-    """Build the ``(task_type, model, harness)`` matrix from a Paseo catalog."""
+    """Build the ``(task_type, model, harness)`` matrix from a Paseo catalog.
+
+    ``exclude_providers`` removes whole providers from the routable pool (e.g. a
+    ``claude`` provider that is actually a tunnel to a non-Claude backend). Excluded
+    providers yield no capabilities, so routing can never select them.
+    """
     catalog = catalog or fallback_catalog()
+    excluded = {str(p).strip().lower() for p in (exclude_providers or []) if str(p).strip()}
     profile_map: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for prof in catalog.profiles:
         if not isinstance(prof, dict):
@@ -412,6 +419,8 @@ def build_capability_matrix(
             continue
         pid = str(provider.get("provider") or provider.get("id") or "").strip()
         if not pid:
+            continue
+        if pid.strip().lower() in excluded:
             continue
         known_provider_ids.add(pid)
         models = catalog.models.get(pid) or []
@@ -433,6 +442,8 @@ def build_capability_matrix(
     seen: set[tuple[str, str, str]] = set()
     unique: list[Capability] = []
     warnings = list(catalog.warnings)
+    if excluded:
+        warnings.append("已按 FLEET_ROUTER_EXCLUDE_PROVIDERS 排除 provider：" + ", ".join(sorted(excluded)))
     for cap in caps:
         key = (cap.harness, cap.model, cap.provider)
         if key in seen:

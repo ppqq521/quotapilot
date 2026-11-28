@@ -183,6 +183,7 @@ class RuntimeSecrets:
     router_weights: str = ""
     cost_caps: str = "per_task=0.50,total=3.00"
     profile_map: str = ""
+    router_exclude_providers: str = "claude"
 
     @property
     def plan_label(self) -> str:
@@ -311,6 +312,7 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         router_weights=_get("FLEET_ROUTER_WEIGHTS"),
         cost_caps=_get("FLEET_COST_CAPS", "per_task=0.50,total=3.00") or "per_task=0.50,total=3.00",
         profile_map=_get("FLEET_PROFILE_MAP"),
+        router_exclude_providers=_get("FLEET_ROUTER_EXCLUDE_PROVIDERS", "claude") or "claude",
     )
 
 

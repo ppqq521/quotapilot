@@ -929,3 +929,31 @@ class TestPlanCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRouterExcludeProvider(unittest.TestCase):
+    def _catalog(self):
+        from fleet_hub.agent_registry import PaseoCatalog
+        return PaseoCatalog(
+            providers=[
+                {"provider": "claude", "status": "available", "label": "Claude Code"},
+                {"provider": "antigravity", "status": "available", "label": "Antigravity"},
+            ],
+            models={
+                "claude": [{"id": "claude-sonnet-5-5", "model": "Claude Sonnet 5.5"}],
+                "antigravity": [{"id": "claude-sonnet-5-5", "model": "Claude Sonnet 5.5"}],
+            },
+            profiles=[],
+            source="test",
+        )
+
+    def test_exclude_claude_provider_from_matrix(self):
+        from fleet_hub.agent_registry import build_capability_matrix
+        m = build_capability_matrix(self._catalog(), exclude_providers=["claude"])
+        self.assertTrue(all(c.provider != "claude" for c in m.capabilities))
+        self.assertTrue(any(c.provider == "antigravity" for c in m.capabilities))
+
+    def test_without_exclusion_claude_present(self):
+        from fleet_hub.agent_registry import build_capability_matrix
+        m = build_capability_matrix(self._catalog())
+        self.assertTrue(any(c.provider == "claude" for c in m.capabilities))

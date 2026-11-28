@@ -288,7 +288,14 @@ def build_plan(
     # 3) Capability matrix.
     catalog = catalog or load_paseo_catalog(secrets)
     feedback = _load_feedback(db)
-    matrix = matrix or build_capability_matrix(catalog, feedback=feedback)
+    exclude_providers = {
+        p.strip().lower()
+        for p in str(getattr(secrets, "router_exclude_providers", "claude") or "").replace(";", ",").split(",")
+        if p.strip()
+    }
+    matrix = matrix or build_capability_matrix(
+        catalog, feedback=feedback, exclude_providers=exclude_providers
+    )
 
     # 4) Router config / budgets.
     caps = parse_cost_caps(getattr(secrets, "cost_caps", ""))
