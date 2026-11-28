@@ -1,4 +1,4 @@
-"""Configuration discovery and hot-reloadable settings for Google AI Pro Maximizer (Fleet-Hub)."""
+"""Configuration discovery and hot-reloadable settings for QuotaPilot (QuotaPilot)."""
 
 from __future__ import annotations
 
@@ -41,8 +41,8 @@ def _discover_secrets_path() -> Path:
     if env_path:
         return Path(env_path).expanduser()
     config_root = Path.home() / ".config"
-    # Prefer the Pro edition's own config, while remaining compatible with an
-    # existing Fleet-Hub / Ultra Maximizer installation.
+    # Prefer this edition's own config, while remaining compatible with
+    # legacy installs (pro-maximizer / fleet-hub config directories).
     for name in ("pro-maximizer", "fleet-hub"):
         candidate = config_root / name / "secrets.env"
         if candidate.exists():
@@ -197,7 +197,7 @@ class RuntimeSecrets:
 
     @property
     def product_name(self) -> str:
-        return f"Google AI {self.plan_label} Maximizer"
+        return "QuotaPilot"
 
     @property
     def telegram_enabled(self) -> bool:

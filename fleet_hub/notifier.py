@@ -36,7 +36,7 @@ def send_notification(secrets: RuntimeSecrets, title: str, body: str) -> tuple[b
     """Dispatch notification via `apprise` CLI across all configured channels (Telegram/Bark/Slack/...)."""
     urls = secrets.all_notify_urls()
     if not urls:
-        return False, "未配置通知通道（请填写 ~/.config/fleet-hub/secrets.env 中的 FLEET_NOTIFY_URLS 或 TELEGRAM_*）"
+        return False, "未配置通知通道（请填写 ~/.config/QuotaPilot/secrets.env 中的 FLEET_NOTIFY_URLS 或 TELEGRAM_*）"
 
     apprise_bin = resolve_tool_bin("apprise")
     if apprise_bin is not None:
@@ -69,7 +69,7 @@ def send_test_message(secrets: RuntimeSecrets) -> tuple[bool, str]:
     """Send a connectivity smoke-test notification."""
     return send_notification(
         secrets,
-        "Google AI Pro Maximizer · 测试通知",
+        "QuotaPilot · 测试通知",
         "推送通道连接成功！后续仅在需要审批或配额清零预警时通知；日常交互与手机遥控请直接使用 Paseo。",
     )
 

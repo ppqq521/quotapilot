@@ -63,8 +63,8 @@ FLEET_ROUTING_TRIAGE_MODEL=antigravity/gemini-4-hydrogen
 
 1. `FLEET_SECRETS_PATH`
 2. `~/.config/pro-maximizer/secrets.env`
-3. `~/.config/fleet-hub/secrets.env`
-4. `~/.config/fleet-hub/secrets.env`
+3. `~/.config/QuotaPilot/secrets.env`
+4. `~/.config/QuotaPilot/secrets.env`
 
 建议复制旧配置到 Pro 路径，并设置：
 
@@ -78,7 +78,7 @@ PAID_API_MONTHLY_USD=10
 
 ## 7. macOS 安装与认证注意
 
-- Fleet-Hub 的可选 GCP 浏览器探针需要 Playwright：
+- QuotaPilot 的可选 GCP 浏览器探针需要 Playwright：
 
   ```bash
   uv tool install -e . --with playwright

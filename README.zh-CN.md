@@ -1,18 +1,18 @@
-# Google AI Pro Maximizer (`Fleet-Hub`)
+# QuotaPilot
 
-**Google AI Pro Maximizer** —— 面向 Google AI Pro / Ultra 订阅的计划感知控制面与实时额度驾驶舱。
+**QuotaPilot** —— 面向 Google AI Pro / Ultra 订阅的计划感知控制面与实时额度驾驶舱。
 
 保留原项目的本地额度探针、SQLite 状态、Burn Advisor、Paseo / OpenMausBot 集成、Git Worktree 审批流和本地驾驶舱；把 Ultra 专属的套餐假设改成可配置的 **Pro Profile**。
 
 ## Pro 版核心变化
 
-- 默认 `FLEET_PLAN=pro`，界面显示 Google AI Pro Maximizer。
+- 默认 `FLEET_PLAN=pro`，界面显示 QuotaPilot。
 - 内置官方套餐基线：Pro `1,000 Flow / 200 CU / $10 Cloud / 5 TB`，Ultra 5x `10,000 / 1,000 / $40 / 20 TB`，Ultra 20x `25,000 / 2,000 / $100 / 30 TB`。
 - 仍支持自动校准：把 Flow / Colab 基线设为 `0` 时，记录本月最高实时余额并标注“自动校准”。
 - ROI 使用你配置的实际月费，不再硬编码 Ultra 的 `$249.99`。
 - 支持覆盖主力编码模型和轻量任务模型。
 - Pro 模式只显示 `$10` 赠金预设，不显示 Ultra 专属预设。
-- 配置目录优先使用 `~/.config/pro-maximizer/`，同时兼容原 Ultra / Fleet-Hub 配置。
+- 配置目录优先使用 `~/.config/pro-maximizer/`，同时兼容原 Ultra / QuotaPilot 配置。
 - 修复 wheel 打包后 `ultra` 入口无法找到 `bin/fleet` 的问题。
 - 新增 `pro` 命令，同时保留 `ultra`、`fleet` 别名。
 - 通知 URL 不再回显到 HTML。
@@ -96,5 +96,9 @@ FLEET_AUTO_CALIBRATE=1
 python3 -m unittest discover -s tests -v
 bash -n scripts/bootstrap.sh
 ```
+
+## 致谢 / Acknowledgements
+
+QuotaPilot 受开源项目 **Google AI Ultra Maximizer**（<https://github.com/IMYin/google-ultra-maximizer>，MIT 协议，原作者及贡献者）的架构与思路启发并衍生，特此致谢。原始版权声明按 MIT 要求保留在 [LICENSE](LICENSE) 中。
 
 MIT License。

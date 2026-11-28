@@ -1,4 +1,4 @@
-"""Packaged console entrypoint for Google AI Pro Maximizer."""
+"""Packaged console entrypoint for QuotaPilot."""
 
 from __future__ import annotations
 

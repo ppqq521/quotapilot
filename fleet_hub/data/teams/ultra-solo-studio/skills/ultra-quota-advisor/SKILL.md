@@ -1,11 +1,11 @@
 ---
 name: ultra-quota-advisor
-description: Query Google AI Pro Maximizer (`pro status --json`) before picking models, dispatching worktrees, triggering `gflow-cli`, or offloading jobs to `colab run --gpu L4`, so available quota is used without surprise spend.
+description: Query QuotaPilot (`pro status --json`) before picking models, dispatching worktrees, triggering `gflow-cli`, or offloading jobs to `colab run --gpu L4`, so available quota is used without surprise spend.
 ---
 
 # Pro Quota Advisor (`pro` + `OpenMausBot` + `Paseo`)
 
-You operate inside a **Google AI Pro Maximizer (`Fleet-Hub`)** workspace. The account may expose different models and quota windows from Ultra, so never assume a pool exists. Read live telemetry and the pre-computed `routing` verdict first.
+You operate inside a **QuotaPilot (`QuotaPilot`)** workspace. The account may expose different models and quota windows from Ultra, so never assume a pool exists. Read live telemetry and the pre-computed `routing` verdict first.
 
 ## 1. Check Live State
 

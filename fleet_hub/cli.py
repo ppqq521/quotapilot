@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Google AI Pro Maximizer (Fleet-Hub) CLI implementation."""
+"""QuotaPilot (QuotaPilot) CLI implementation."""
 
 from __future__ import annotations
 
@@ -238,7 +238,7 @@ def cmd_rebalance(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="pro", description="Google AI Pro Maximizer (Fleet-Hub v2.3)")
+    parser = argparse.ArgumentParser(prog="pro", description="QuotaPilot (QuotaPilot v2.3)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_scan = sub.add_parser("scan", help="Scan AI-Projects once")

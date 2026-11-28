@@ -4,10 +4,10 @@ id: ultra-solo-studio
 release: 1.1.0
 name: Ultra Solo Studio (Optional Sentinel Add-On)
 tagline: Lean 2-bot sentinel add-on (Ultra Chief + VPS Cloud Scout) for users pairing unattended routines or a BYO Linux VPS alongside Paseo.
-summary: Optional 2-bot sentinel pack (Ultra Chief & VPS Cloud Scout, 1 #ultra-command room) complementing Paseo (:6767) and Fleet-Hub (:7788) without duplicating IDEs or wasting quotas.
+summary: Optional 2-bot sentinel pack (Ultra Chief & VPS Cloud Scout, 1 #ultra-command room) complementing Paseo (:6767) and QuotaPilot (:7788) without duplicating IDEs or wasting quotas.
 category: Engineering & Operations
 author:
-  name: Google AI Pro Maximizer Contributors
+  name: QuotaPilot Contributors
 license: MIT
 outcomes:
   - Inspect live quota first and default to the configured Antigravity routing model; avoid Paid GCP Credits unless requested.
@@ -17,7 +17,7 @@ setupMinutes: 3
 requirements:
   apps: []
   capabilities:
-    - Local CLI `pro` / `ultra` (from Google AI Pro Maximizer / Fleet-Hub)
+    - Local CLI `pro` / `ultra` (from QuotaPilot / QuotaPilot)
     - At least one signed-in engine (Google Gemini Antigravity CLI or Claude)
 agents:
   - key: ultra-chief
@@ -37,11 +37,11 @@ agents:
 
 # Ultra Solo Studio (Optional Sentinel Add-On)
 
-> **Paseo (`:6767`) + Fleet-Hub (`:7788`) already cover daily coding, diffs, approvals, and quota governance.** Install this optional OpenMausBot team pack only if you want persistent background routines or a 24/7 BYO Linux VPS operator (`ultra maus apply-team`).
+> **Paseo (`:6767`) + QuotaPilot (`:7788`) already cover daily coding, diffs, approvals, and quota governance.** Install this optional OpenMausBot team pack only if you want persistent background routines or a 24/7 BYO Linux VPS operator (`ultra maus apply-team`).
 
 ## Activation
 
-1. Ensure `Google AI Pro Maximizer` (`pro` / `ultra`) is installed and `http://127.0.0.1:7788` is reachable.
+1. Ensure `QuotaPilot` (`pro` / `ultra`) is installed and `http://127.0.0.1:7788` is reachable.
 2. Open OpenMausBot **Settings → AI → Providers**, sign in to **Google Gemini (Antigravity)**.
 3. Run `ultra maus apply-team` (uses `--prune` to keep only the 2 lean sentinel bots + `#ultra-command` room).
 

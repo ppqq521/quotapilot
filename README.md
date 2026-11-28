@@ -1,6 +1,6 @@
-# Google AI Pro Maximizer (`Fleet-Hub`)
+# QuotaPilot
 
-**Google AI Pro Maximizer** — a plan-aware control plane and live quota telemetry cockpit for Google AI Pro / Ultra subscriptions.
+**QuotaPilot** — a plan-aware control plane and live quota telemetry cockpit for Google AI Pro / Ultra subscriptions.
 
 It keeps the original local quota probes, SQLite state, quota advisor, Paseo / OpenMausBot bridges, Git Worktree approval flow, and local cockpit, while replacing Ultra-specific assumptions with a configurable **Pro Profile**.
 
@@ -12,7 +12,7 @@ It keeps the original local quota probes, SQLite state, quota advisor, Paseo / O
 - Computes ROI from your configured monthly price instead of hardcoded Ultra pricing.
 - Supports coding and triage model overrides.
 - Shows only the `$10` credit preset in Pro mode.
-- Prefers `~/.config/pro-maximizer/` while detecting legacy Ultra / Fleet-Hub configs.
+- Prefers `~/.config/pro-maximizer/` while detecting legacy Ultra / QuotaPilot configs.
 - Fixes the wheel entrypoint so installed `pro` / `ultra` / `fleet` commands work.
 - Stops echoing notification URLs into rendered HTML.
 
@@ -81,5 +81,9 @@ Sources: [Google AI plans](https://one.google.com/intl/en_us/about/google-ai-pla
 python3 -m unittest discover -s tests -v
 bash -n scripts/bootstrap.sh
 ```
+
+## Acknowledgements / 致谢
+
+QuotaPilot is inspired by and derived from the open-source project **Google AI Ultra Maximizer** (<https://github.com/IMYin/google-ultra-maximizer>, MIT License — by its authors and contributors). Sincere thanks to the original project for its architecture and ideas. The original copyright notice is retained in [LICENSE](LICENSE) as required by the MIT License.
 
 MIT License.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Turnkey idempotent bootstrapper for Google AI Pro Maximizer (Fleet-Hub v2.3)
+# Turnkey idempotent bootstrapper for QuotaPilot (QuotaPilot v2.3)
 # Usage: ./scripts/bootstrap.sh [--minimal | --with-wheels | --with-skills | --all] [--start-service]
 set -euo pipefail
 
@@ -44,7 +44,7 @@ for arg in "$@"; do
       ;;
     -h|--help)
       cat <<'EOF'
-Google AI Pro Maximizer (Fleet-Hub) Bootstrapper
+QuotaPilot (QuotaPilot) Bootstrapper
 
 Usage:
   ./scripts/bootstrap.sh [options]

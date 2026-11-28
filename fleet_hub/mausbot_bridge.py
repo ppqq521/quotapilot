@@ -79,8 +79,8 @@ def probe_openmausbot(secrets: RuntimeSecrets) -> dict[str, Any]:
             "tone": "muted",
             "status": "⚪ 可选扩展 · 未安装",
             "status_en": "⚪ Optional · Not Installed",
-            "detail": "日常使用 Paseo + Fleet-Hub 即已完备；如需无人值守巡检或 BYO VPS，运行 `./scripts/bootstrap.sh --with-mausbot` 按需开启",
-            "detail_en": "Optional add-on: Paseo + Fleet-Hub cover daily work; run `./scripts/bootstrap.sh --with-mausbot` to enable",
+            "detail": "日常使用 Paseo + QuotaPilot 即已完备；如需无人值守巡检或 BYO VPS，运行 `./scripts/bootstrap.sh --with-mausbot` 按需开启",
+            "detail_en": "Optional add-on: Paseo + QuotaPilot cover daily work; run `./scripts/bootstrap.sh --with-mausbot` to enable",
             "action_url": "",
             "installed": False,
             "cli_installed": False,
@@ -173,8 +173,8 @@ def probe_openmausbot(secrets: RuntimeSecrets) -> dict[str, Any]:
         "tone": "muted",
         "status": "⚪ 可选扩展 · 未启用",
         "status_en": "⚪ Optional Add-on · Off",
-        "detail": f"日常用 Paseo + Fleet-Hub 即已完备；仅需无人值守巡检或 BYO VPS 时再运行 `ultra maus install`{vps_note}",
-        "detail_en": f"Optional: Paseo + Fleet-Hub already cover daily work; run `ultra maus install` only for unattended routines/VPS{vps_note_en}",
+        "detail": f"日常用 Paseo + QuotaPilot 即已完备；仅需无人值守巡检或 BYO VPS 时再运行 `ultra maus install`{vps_note}",
+        "detail_en": f"Optional: Paseo + QuotaPilot already cover daily work; run `ultra maus install` only for unattended routines/VPS{vps_note_en}",
         "action_url": "",
         "installed": True,
         "cli_installed": bool(cli),
@@ -600,7 +600,7 @@ def _linux_mausbot_action(action: str) -> tuple[bool, str]:
 
     unit_dir.mkdir(parents=True, exist_ok=True)
     unit_body = f"""[Unit]
-Description=OpenMausBot Harness (Google AI Pro Maximizer)
+Description=OpenMausBot Harness (QuotaPilot)
 After=network-online.target
 
 [Service]

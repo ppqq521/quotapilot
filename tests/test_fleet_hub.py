@@ -1,4 +1,4 @@
-"""Unit tests for Google AI Pro Maximizer (Fleet-Hub v2.0) + open-source hygiene checks."""
+"""Unit tests for QuotaPilot (QuotaPilot v2.0) + open-source hygiene checks."""
 
 from __future__ import annotations
 

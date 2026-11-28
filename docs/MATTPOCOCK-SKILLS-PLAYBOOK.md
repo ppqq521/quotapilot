@@ -27,7 +27,7 @@ Matt Pocock 将工程 Skill 按**谁触发**拆成严格正交的两层：
 
 ---
 
-## 3. 与当前工作流（Antigravity + Paseo + Fleet-Hub）的结合姿势
+## 3. 与当前工作流（Antigravity + Paseo + QuotaPilot）的结合姿势
 
 1. **做新功能前**：在 Antigravity 或 Paseo 先跑 `/grill-with-docs`（或 `/grill-me`），把领域名词沉淀进项目 `GLOSSARY.md`，再让 `/to-spec` → `/to-tickets` 切出可并发的 Tracer-Bullet 切片。
 2. **修疑难 Bug 时**：明确调用 `diagnosing-bugs`——先让 Agent 交出一个已跑红的 2 秒复现命令，再看代码提 3–5 个假设。

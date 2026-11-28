@@ -1,4 +1,4 @@
-"""SQLite WAL state store for fleet-hub tasks, events, and quota ledger."""
+"""SQLite WAL state store for QuotaPilot tasks, events, and quota ledger."""
 
 from __future__ import annotations
 

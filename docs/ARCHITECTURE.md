@@ -1,4 +1,4 @@
-# Architecture (`Google AI Pro Maximizer`)
+# Architecture (`QuotaPilot`)
 
 Designed around Matt Pocock's **Deep Modules** (`codebase-design`) and **Software Factory** (`software-factory`) principles: keep custom Python small and deep, delegate heavy capabilities to proven open-source **Wheels**, and verify every seam through public interfaces.
 
@@ -8,7 +8,7 @@ Designed around Matt Pocock's **Deep Modules** (`codebase-design`) and **Softwar
 flowchart LR
     Phone["iPhone / Mobile (Paseo App · Push)"]
     Paseo["Core Pillar 1: Paseo (:6767, Coding / Diffs / Approvals)"]
-    Cockpit["Core Pillar 2: Fleet-Hub (:7788) & CLI (ultra)"]
+    Cockpit["Core Pillar 2: QuotaPilot (:7788) & CLI (ultra)"]
     Maus["Optional Add-On: OpenMausBot (:8799, 2-Bot Sentinel / BYO VPS)"]
     Desktop["Agent Desktop (vercel-labs/agent-desktop AX)"]
     AgyLS["Antigravity LS / Official ACP"]
@@ -37,7 +37,7 @@ flowchart LR
 
 Because **`Paseo (:6767)`** natively handles mobile & desktop coding, Mac terminal/GUI execution, live Git diffs, and inline tool approvals, **no mandatory multi-bot daemon is required** for day-to-day solo engineering:
 1. **`Paseo (:6767)` (Primary Execution & Approval Surface)**: Heavy multi-file work, Worktree diffs, Codex/Antigravity threads, and approval prompts. (Mint fresh browser tokens anytime via `pro paseo-pair` or `🔑 Auto-Pair ↗`.)
-2. **`Fleet-Hub (:7788)` (Cross-Pool Telemetry & Governance Plane)**:
+2. **`QuotaPilot (:7788)` (Cross-Pool Telemetry & Governance Plane)**:
    - Aggregates live balances across all 7 Google AI Ultra pools (`<15ms` cached per privacy mode, pre-warmed by `daemon.py`).
    - Runs zero-token `compute_routing_verdict()` so you immediately see when `Claude 5.5 (5h)` is 100% idle while `Gemini Weekly` is low.
    - Hosts operational tools missing from Paseo: `ultra sync-gcp-credits` (Playwright grant table probe), `ultra wakeup`, `secrets.env` calibration, Privacy Mask screenshots, `Apprise` lock-screen alerts, and Yellow-Zone `--no-ff` merges to `main`.

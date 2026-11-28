@@ -1,6 +1,6 @@
 # Zero-to-Production Setup Guide (macOS & Linux)
 
-This guide walks any new user from a fresh `git clone` to a fully running **Google AI Pro Maximizer** setup with `Paseo` mobile control, live **Antigravity Dual-Bucket Quotas**, **Agent Desktop**, **Flow / Colab** probes, and accurate **`$10 / $40 / $50 / $100` Cloud Credit calibration**.
+This guide walks any new user from a fresh `git clone` to a fully running **QuotaPilot** setup with `Paseo` mobile control, live **Antigravity Dual-Bucket Quotas**, **Agent Desktop**, **Flow / Colab** probes, and accurate **`$10 / $40 / $50 / $100` Cloud Credit calibration**.
 
 ---
 
@@ -57,7 +57,7 @@ Google Cloud Billing CLI does not expose promotional Developer Program credit ba
    paseo daemon config set features.webUi.enabled true   # first time only, then restart
    paseo daemon restart
    ```
-2. Open the self-hosted Web UI at `http://127.0.0.1:6767/`. Paseo auto-detects installed agent CLIs; confirm **Antigravity** shows as an available provider (Paseo drives it through your existing `agy` CLI over ACP — make sure `agy` is signed in). The Fleet-Hub `paseo` card turns 🟢 once the daemon is reachable.
+2. Open the self-hosted Web UI at `http://127.0.0.1:6767/`. Paseo auto-detects installed agent CLIs; confirm **Antigravity** shows as an available provider (Paseo drives it through your existing `agy` CLI over ACP — make sure `agy` is signed in). The QuotaPilot `paseo` card turns 🟢 once the daemon is reachable.
 3. On your iPhone / Android **Paseo** app:
    - Open **Settings → your host → Pair Device** (or click **`🔑 Paseo ↗`** on the Paseo card in `http://127.0.0.1:7788`, or run **`pro paseo-pair`**), then scan the device QR shown by the daemon.
    - Direct pairing over LAN / Tailscale keeps everything on your own network; the end-to-end encrypted relay is optional and **off by default** (privacy).

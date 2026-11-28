@@ -1,4 +1,4 @@
-# Contributing to Google AI Pro Maximizer
+# Contributing to QuotaPilot
 
 Thanks for helping make every Google AI Ultra subscription pool transparent, measurable, and composable!
 

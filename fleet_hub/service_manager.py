@@ -172,7 +172,7 @@ def _linux_service_action(action: str) -> tuple[bool, str]:
 
     unit_dir.mkdir(parents=True, exist_ok=True)
     unit_body = f"""[Unit]
-Description=Google AI Pro Maximizer (Fleet-Hub Daemon)
+Description=QuotaPilot (QuotaPilot Daemon)
 After=network-online.target
 
 [Service]

@@ -180,7 +180,7 @@ def approve_task(db: FleetDB, ai_hub: Path, task_id: str) -> tuple[bool, str]:
 
     merge_proc = _run_git(
         repo_path,
-        ["merge", "--no-ff", branch, "-m", f"Merge {branch} (approved via fleet-hub) [skip ci]"],
+        ["merge", "--no-ff", branch, "-m", f"Merge {branch} (approved via QuotaPilot) [skip ci]"],
         timeout=60,
     )
     if merge_proc.returncode != 0:

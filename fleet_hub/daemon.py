@@ -1,4 +1,4 @@
-"""Main 0-token watcher daemon and single-scan orchestrator for fleet-hub."""
+"""Main 0-token watcher daemon and single-scan orchestrator for QuotaPilot."""
 
 from __future__ import annotations
 

@@ -12,8 +12,8 @@ GITHUB_REPO_URL = "https://github.com/ppqq521/google-pro-maximizer"
 
 STRINGS: dict[str, dict[str, str]] = {
     "zh": {
-        "page_title": "Google AI Pro Maximizer · 算力统筹驾驶舱",
-        "subtitle": "核心双轮：Paseo 移动编程/审批 (:6767) + Fleet-Hub 7 池遥测与合入闸门 (:7788) · 可选扩展：OpenMausBot (:8799)",
+        "page_title": "QuotaPilot · 算力统筹驾驶舱",
+        "subtitle": "核心双轮：Paseo 移动编程/审批 (:6767) + QuotaPilot 7 池遥测与合入闸门 (:7788) · 可选扩展：OpenMausBot (:8799)",
         "triage": "分诊",
         "triage_paid": "Paid Gemini",
         "triage_rules": "0-Token 规则",
@@ -89,7 +89,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "shortcuts_hint": "快捷键：R 刷新 · S 校准 · Esc 关闭弹窗",
         "btn_star": "Star",
         "btn_starred": "已 Star",
-        "star_prompt_title": "觉得 Google AI Pro Maximizer 好用吗？",
+        "star_prompt_title": "觉得 QuotaPilot 好用吗？",
         "star_prompt_desc": "给 GitHub 仓库点亮一颗 Star 支持开源迭代，点完有惊喜散花 ✨",
         "star_cta": "一键点亮 Star",
         "star_starring": "正在点亮…",
@@ -99,8 +99,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "star_thanks_desc": "祝你每天榨干双 5h 池与全部 Ultra 算力额度！",
     },
     "en": {
-        "page_title": "Google AI Pro Maximizer · Telemetry & Governance Cockpit",
-        "subtitle": "Core Stack: Paseo Mobile Coding & Approvals (:6767) + Fleet-Hub 7-Pool Telemetry & Merge Gate (:7788) · Optional: OpenMausBot (:8799)",
+        "page_title": "QuotaPilot · Telemetry & Governance Cockpit",
+        "subtitle": "Core Stack: Paseo Mobile Coding & Approvals (:6767) + QuotaPilot 7-Pool Telemetry & Merge Gate (:7788) · Optional: OpenMausBot (:8799)",
         "triage": "Triage",
         "triage_paid": "Paid Gemini",
         "triage_rules": "0-Token Rules",
@@ -151,7 +151,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "preset_label": "Quick-fill monthly Cloud credit tier:",
         "lbl_budget": "Monthly Cloud / Gemini Credit Budget (USD)",
         "lbl_rem_quick": "Quick-calibrate from GCP Remaining Balance USD (optional; auto-computes external spend)",
-        "lbl_ext_used": "External Used USD (spend outside Fleet-Hub)",
+        "lbl_ext_used": "External Used USD (spend outside QuotaPilot)",
         "lbl_flow_cap": "Flow Monthly Baseline Credits",
         "lbl_colab_cap": "Colab Monthly Baseline CU",
         "lbl_model": "Triage Model",
@@ -176,14 +176,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "shortcuts_hint": "Shortcuts: R Refresh · S Calibrate · Esc Close Modal",
         "btn_star": "Star",
         "btn_starred": "Starred",
-        "star_prompt_title": "Enjoying Google AI Pro Maximizer?",
+        "star_prompt_title": "Enjoying QuotaPilot?",
         "star_prompt_desc": "Give us a star on GitHub to help the project grow!",
         "star_cta": "Star on GitHub",
         "star_starring": "Starring…",
         "star_open_gh": "Open GitHub ↗",
         "star_dismiss": "Dismiss",
         "star_thanks_title": "Thanks for the star! 🎉",
-        "star_thanks_desc": "It really helps Google AI Pro Maximizer grow.",
+        "star_thanks_desc": "It really helps QuotaPilot grow.",
     },
 }
 

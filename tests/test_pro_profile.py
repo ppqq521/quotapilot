@@ -27,7 +27,7 @@ class TestProProfile(unittest.TestCase):
         secrets = self._load("FLEET_PLAN=pro\n")
         self.assertEqual(secrets.plan, "pro")
         self.assertEqual(secrets.plan_label, "Pro")
-        self.assertEqual(secrets.product_name, "Google AI Pro Maximizer")
+        self.assertEqual(secrets.product_name, "QuotaPilot")
         self.assertEqual(secrets.flow_monthly_credits, 1000.0)
         self.assertEqual(secrets.colab_monthly_cu, 200.0)
         self.assertEqual(secrets.paid_api_monthly_usd, 10.0)
@@ -98,7 +98,7 @@ class TestProProfile(unittest.TestCase):
             privacy=True,
             lang="zh",
         )
-        self.assertIn("Google AI Pro Maximizer", page)
+        self.assertIn("QuotaPilot", page)
         self.assertIn("Pro 算力参谋", page)
         self.assertIn("Pro ($10)", page)
         self.assertNotIn("Ultra ($50)", page)

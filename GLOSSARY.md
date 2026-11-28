@@ -1,4 +1,4 @@
-# Google AI Pro Maximizer
+# QuotaPilot
 
 Domain vocabulary for orchestrating independent Google AI Ultra compute quotas, asynchronous approval gates, and open-source developer tools without reinventing wheels.
 

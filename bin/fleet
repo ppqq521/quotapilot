@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source-checkout launcher for the packaged Fleet-Hub CLI."""
+"""Source-checkout launcher for the packaged QuotaPilot CLI."""
 
 from __future__ import annotations
 
