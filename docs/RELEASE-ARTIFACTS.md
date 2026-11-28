@@ -52,9 +52,9 @@ version 2.4.0
 
 ## 最终候选工件
 
-最终候选提交：`be3d965a9ee11ec9ba5b29790321f69a9b59b49d`
+最终候选提交：`77dfaff`（交叉审查修复后的提交）
 
-在独立 worktree `/tmp/qp-final-candidate` 中从该提交重新构建：
+在独立 worktree `/tmp/qp-final-candidate2` 中从该提交重新构建：
 
 - `dist/quotapilot-2.4.0-py3-none-any.whl`
 - `dist/quotapilot-2.4.0.tar.gz`
@@ -62,15 +62,17 @@ version 2.4.0
 SHA256：
 
 ```text
-ac4ce783e44590c698627a612da2ccf1aabbd9782603f04f93aeba182e89ceb1  quotapilot-2.4.0-py3-none-any.whl
-f58c47ac41bedb179815ac8017145e2acff6a3eb9cbc1a627b2a48c134f92457  quotapilot-2.4.0.tar.gz
+6f8273ce540578dac3a5938c472acf36d3ce00fd779fa6a1ea38d8e1de9cdc02  quotapilot-2.4.0-py3-none-any.whl
+2f38f9696f1c3bcb17e027b22cf3d887d864d72f68eff653157847afa16a814b  quotapilot-2.4.0.tar.gz
 ```
+
+工件元数据校验：wheel 内已包含 `dist-info/licenses/LICENSE` 与 `dist-info/licenses/CREDITS.md`。
 
 ## 干净机器 smoke
 
 ### macOS
 
-在独立 venv `/tmp/qp-mac-venv`（Python 3.13，隔离 `HOME=/tmp/qp-mac-home`）中：
+在独立 venv `<mac-venv>`（Python 3.13，隔离 `HOME=<mac-isolated-home>`）中：
 
 - 安装 `2.3.0` → `importlib.metadata.version = 2.3.0`
 - `pro --help` 可启动
@@ -80,7 +82,7 @@ f58c47ac41bedb179815ac8017145e2acff6a3eb9cbc1a627b2a48c134f92457  quotapilot-2.4
 
 ### Linux / WSL Ubuntu 24.04
 
-在独立 venv `/home/ubuntu/qp-linux-venv`（Python 3.12，隔离 `HOME=/home/ubuntu/qp-linux-home`）中：
+在独立 venv `<linux-venv>`（Python 3.12，隔离 `HOME=<linux-isolated-home>`）中：
 
 - 安装 `2.3.0` → `2.3.0`
 - `pro --help` 可启动

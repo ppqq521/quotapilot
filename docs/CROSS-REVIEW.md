@@ -7,7 +7,7 @@
 
 ## 结论
 
-- 全量测试：**148 项全绿**
+- 全量测试：**150 项全绿**
 - 覆盖率：**72%**（核心模块 ≥80% 目标已达成）
 - CI：`test` / `build` / `notify-smoke` 均成功
 - 发布门禁：Linux/WSL 环境 `pro release-gate --json` 返回 `ok=true`
@@ -59,7 +59,7 @@
 3. `verifier.verify_worktree` 对空 worktree 路径 fail-closed。
 4. 增加 `CHANGELOG.md`，并纳入 release gate 必需文档。
 5. 发布文档状态统一：SMOKE / MAGPIE-E2E / AGENTS / ROLLBACK-DRILL。
-6. 测试数统一为 148；README 图片改为 PNG + 压缩 GIF。
+6. 测试数统一为 150；README 图片改为 PNG + 压缩 GIF。
 
 ## 需要人工决策
 
