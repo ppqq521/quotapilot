@@ -1,57 +1,60 @@
 # QuotaPilot
 
-English · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md)
 
-**A local quota dashboard and task planner for Google AI Pro and Ultra users.** Before starting a job, check how much quota is left, when it resets, and which agent fits the work and your budget. You can use the dashboard and planner on their own, then connect Paseo when you want to dispatch work.
+Flow counts credits, Colab counts compute units, and Antigravity has its own quota window. **QuotaPilot brings those readings into one local dashboard for Google AI Pro and Ultra users.** Give it a coding task and a budget to see which agent it would assign to each step.
 
-![QuotaPilot cockpit showing quota balances and routing recommendations](docs/assets/cockpit-demo-en.gif)
+![Quota balances, reset times and model recommendations in the cockpit](docs/assets/cockpit-demo-en.gif)
 
-*The recording shows an earlier version of the cockpit.*
+*Recorded on an earlier build. Available readings depend on the tools and accounts connected on your machine.*
 
-## Start the cockpit
+## Try the planner
 
-On macOS or Linux, use Git and Python 3.11 or newer. In a terminal, run:
+With Git and Python 3.11+, you can generate a plan straight from the checkout. This example runs offline and skips live quota probes:
 
 ```bash
 git clone https://github.com/ppqq521/quotapilot.git
 cd quotapilot
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-pro init
-pro daemon
+python3 bin/fleet plan "Implement CSV export and write tests" --offline --budget 2 --no-save --json
 ```
 
-Open **[the local cockpit](http://127.0.0.1:7788/)** and sign in as `quotapilot`. On first start, the daemon generates a password. For the source install above, open a second terminal in the repository and run:
+Assignments from one offline run, excerpted from the JSON output:
+
+| Step | Suggested model |
+| --- | --- |
+| Analyze test coverage | Gemini 3.8 Flash |
+| Write and run tests | Gemini 3.8 Flash |
+| Review changes and regression risk | Claude Opus 5.5 |
+
+The $2 budget is a planning constraint. The result includes `executed: false`. Once live quota data is available, the same task can get different recommendations.
+
+## Open the cockpit
+
+From the same checkout on macOS or Linux:
+
+```bash
+python3 bin/fleet init
+python3 bin/fleet daemon
+```
+
+Open [127.0.0.1:7788](http://127.0.0.1:7788/) and sign in as `quotapilot`. The daemon generates a password on first start. From a second terminal in the checkout, read it with:
 
 ```bash
 cat "${FLEET_STATE_DIR:-state}/cockpit.password"
 ```
 
-The daemon runs in the first terminal until you press Ctrl+C. The quota readings available on first launch depend on the tools and accounts connected on this machine. Use `pro doctor` to check which integrations QuotaPilot can find.
+Keep the daemon terminal open, or press Ctrl+C to stop it. For the installed `pro` command and background service, see the [setup guide](docs/SETUP-FROM-SCRATCH.md).
 
-## Try a plan before running agents
+## Everyday commands
 
-In the second terminal, activate the same environment and give the planner a concrete task:
-
-```bash
-source .venv/bin/activate
-pro plan "Add CSV export and tests for empty reports" --budget 2
-pro dispatch
-```
-
-Read the plan for the proposed tasks, agent assignments and estimated cost. The budget is in USD. The first command saves the plan. The second previews how Paseo would dispatch it. To try planning before connecting quota sources, add `--offline` to `pro plan`.
-
-When you're ready to run work, `pro dispatch --status` shows which execution requirements are still missing. Execution requires Paseo, explicit configuration and `--run`. You review the changes before merging to `main`.
-
-## What to check next
-
-| Question | Where to look |
+| To… | Run from the checkout |
 | --- | --- |
-| Which quota pool should I use next? | Open the cockpit or run `pro status` for balances, reset times and routing advice. |
-| How do I adjust estimates for my subscription? | Set your plan, monthly price and credit baselines using the [plan configuration guide](docs/PRO-PROFILE.md). |
-| How do I share a screenshot? | Open the cockpit with `?privacy=1` to mask email addresses and home paths. Review visible task and project names before sharing. |
-| Can I use my own research provider? | The optional `research` extra adds `gpt-researcher` for use with your own provider or local model. |
+| Check quota pools and model recommendations | `python3 bin/fleet status` |
+| See which local tools were detected | `python3 bin/fleet doctor` |
+| Save a plan using current quota readings | `python3 bin/fleet plan "Implement CSV export" --budget 2` |
+| Preview how Paseo would dispatch the saved plan | `python3 bin/fleet dispatch` |
+
+Live dispatch requires a configured Paseo connection, enabled execution settings and an explicit `--run`. You review the changes before merging.
 
 ## Documentation
 

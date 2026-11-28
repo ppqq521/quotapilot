@@ -1,57 +1,61 @@
 # QuotaPilot
 
-[English](README.md) · 简体中文
+[English](README.md) · **简体中文**
 
-**给 Google AI Pro / Ultra 用户的本地额度看板和任务规划工具。** 准备开工时，可以先看各项额度还剩多少、何时重置，再按任务需要和预算选择 Agent。看额度、做计划都可以独立使用。需要实际派发任务时，再接入 Paseo。
+Flow 的积分按月计，Antigravity 的额度会重置，Colab 又按计算单元计量。如果你用 Google AI Pro 或 Ultra 同时跑这些工具，开工前往往要翻好几个页面。**QuotaPilot 把这些读数放进一个本地驾驶舱，还能根据任务、额度和预算，推荐每一步交给哪个 Agent。**
 
-![QuotaPilot 驾驶舱展示各项剩余额度和任务路由建议](docs/assets/cockpit-demo-zh.gif)
+![驾驶舱中的额度、重置时间和模型建议](docs/assets/cockpit-demo-zh.gif)
 
-*录屏来自早期版本，当前界面细节可能有所不同。*
+*早期版本录屏。可见的额度取决于本机连接的工具和账号。*
 
-## 第一次打开驾驶舱
+## 先试一条命令
 
-在 macOS 或 Linux 上准备好 Git 和 Python 3.11 或更高版本，然后在终端运行：
+有 Git 和 Python 3.11+ 就可以试。下面的例子离线生成计划，跳过实时额度查询：
 
 ```bash
 git clone https://github.com/ppqq521/quotapilot.git
 cd quotapilot
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-pro init
-pro daemon
+python3 bin/fleet plan "实现 CSV 导出并编写测试" --offline --budget 2 --no-save --json
 ```
 
-打开 **[本机驾驶舱](http://127.0.0.1:7788/)**，用户名是 `quotapilot`。密码由服务首次启动时生成。按上述方式安装后，在项目目录另开一个终端，运行下面的命令即可查看：
+这次离线运行里，规划器给出了以下分工（节选自 JSON 输出）：
+
+| 步骤 | 推荐模型 |
+| --- | --- |
+| 拆解规格、风险与验收标准 | Gemini 3.8 Flash |
+| 按白名单实现改动 | Claude Sonnet 5.5 |
+| 补齐并通过验收测试 | Gemini 3.8 Flash |
+| 独立复核差异与回归风险 | Claude Opus 5.5 |
+
+这里的 2 美元是规划预算。返回的 `executed: false` 表示这次只生成了建议。接入实时额度后，同一任务的推荐模型可能会变。
+
+## 打开本机驾驶舱
+
+在刚才的项目目录中运行（macOS / Linux）：
+
+```bash
+python3 bin/fleet init
+python3 bin/fleet daemon
+```
+
+打开 [127.0.0.1:7788](http://127.0.0.1:7788/)，使用 `quotapilot` 登录。首次启动会生成密码。在项目目录另开一个终端查看：
 
 ```bash
 cat "${FLEET_STATE_DIR:-state}/cockpit.password"
 ```
 
-保留第一个终端即可持续使用驾驶舱，按 Ctrl+C 可停止服务。首次打开时，能看到哪些额度取决于本机已连接的工具和账号。运行 `pro doctor` 可以查看已识别的工具。
+保留运行服务的终端，按 Ctrl+C 可停止。想安装 `pro` 快捷命令或配置后台服务，可查看[完整安装指南](docs/SETUP-FROM-SCRATCH.md)。
 
-## 用一个任务试试规划
+## 日常用法
 
-假设你要给报表增加 CSV 导出，并补上空报表的测试。在第二个终端激活同一环境，给这项工作设定 2 美元预算：
-
-```bash
-source .venv/bin/activate
-pro plan "给报表增加 CSV 导出，并为空报表补测试" --budget 2
-pro dispatch
-```
-
-先看计划里的任务拆分、推荐 Agent 和预估成本。`pro plan` 会保存计划，接着运行的 `pro dispatch` 默认只预览派发过程。如果还没接入额度数据，可以给 `pro plan` 加上 `--offline`，先体验规划。
-
-要开始实际执行，先用 `pro dispatch --status` 查看还缺哪些条件。接入 Paseo、启用执行配置后，才可通过 `--run` 派发任务。改动由你审阅并决定是否合并到 `main`。
-
-## 常见用法
-
-| 我想知道 | 可以怎么做 |
+| 想做什么 | 在项目目录运行 |
 | --- | --- |
-| 下一个任务用哪项额度？ | 打开驾驶舱或运行 `pro status`，一起看余额、重置时间和路由建议。 |
-| 如何按自己的订阅估算成本？ | 根据套餐填写月费和积分基线。详见[套餐配置说明](docs/PRO-PROFILE.md)。 |
-| 如何分享驾驶舱截图？ | 在地址末尾加上 `?privacy=1` 可遮盖邮箱与家目录。分享前再检查画面中的任务名和项目名。 |
-| 能接自己的模型做调研吗？ | 安装可选的 `research` 扩展后，可通过 `gpt-researcher` 使用自己的模型服务或本地模型。 |
+| 查看各项额度和模型建议 | `python3 bin/fleet status` |
+| 检查本机识别到了哪些工具 | `python3 bin/fleet doctor` |
+| 生成并保存一份使用当前额度的计划 | `python3 bin/fleet plan "实现 CSV 导出" --budget 2` |
+| 预览上一次保存的计划如何派发给 Paseo | `python3 bin/fleet dispatch` |
+
+实际派发需要配置 Paseo、启用执行并显式传入 `--run`。合并改动前由你审阅。
 
 ## 文档与贡献
 
