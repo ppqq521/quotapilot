@@ -18,7 +18,7 @@
 
 <img src="docs/assets/cockpit-demo-en.gif" alt="QuotaPilot cockpit demo" width="860">
 
-> Recording is from an earlier build; the display name is now **QuotaPilot** (technical identifiers like `fleet_hub` / `FLEET_*` stay the same).
+> The screen recording is from an earlier build; the product display name is now **QuotaPilot** (technical identifiers such as `fleet_hub` / `FLEET_*` stay unchanged).
 
 ## 😩 Why it exists
 

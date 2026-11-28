@@ -18,7 +18,7 @@
 
 <img src="docs/assets/cockpit-demo-zh.gif" alt="QuotaPilot 驾驶舱演示" width="860">
 
-> 界面录屏来自早期版本，当前显示名已改为 **QuotaPilot**（技术标识如 `fleet_hub` / `FLEET_*` 保持不变）。
+> 界面录屏来自早期版本；当前产品显示名已改为 **QuotaPilot**，技术标识（如 `fleet_hub` / `FLEET_*`）保持不变。
 
 ## 😩 为什么需要它
 
