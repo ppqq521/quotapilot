@@ -163,3 +163,21 @@ docker exec quotapilot-paseo sh -lc 'HOME=/root pi --provider magpie --model wor
 ```
 
 结论：容器内 Pi + Magpie 免费模型本身已可用；剩余阻塞是 Paseo 0.18.0 远程 agent 创建接口只创建 workspace、不产生 agent，需继续排查 Paseo 侧。
+
+## 11. Paseo 0.18.1 容器复测
+
+已构建 `quotapilot-paseo:0.18.1-pi`，容器内：
+
+```text
+daemonVersion: 0.18.1
+pi: available=true
+```
+
+`paseo run` 在以下三种路径都只创建 workspace、不产生 agent：
+
+1. Windows CLI 0.18.1 → 容器 0.18.1
+2. Mac CLI 0.18.0 → SSH 隧道 → 容器 0.18.1
+3. 容器内部 `paseo run` → 本地 daemon 0.18.1
+
+同时容器内直接执行 `pi --provider magpie --model workbuddy/hy4flash-free --print "只回复 OK"` 返回 `OK`。  
+因此问题确定为 Paseo 0.18.x 的 `createAgent`/Pi provider 集成，不是 Magpie 模型或 QuotaPilot 配置。
