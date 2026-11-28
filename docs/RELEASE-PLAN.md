@@ -19,6 +19,7 @@
 - Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free` 在 Mac 与 Windows Paseo 均完成冒烟，CostUsd 0；见 `docs/RELEASE-SMOKE.md`
 - Magpie 端到端：`pro plan` → `dispatch --run` → Pi Agent → verifier → 人工按固定 SHA 合并全链路跑通；已连续完成 3 个临时项目（run `run-2611281623-86ed` / `run-2611281644-05b4` / `run-2611281645-a72f`，CostUsd 0）；见 `docs/RELEASE-MAGPIE-E2E.md`
 - kill switch 真实演练：`run-2611281830-82b5` 真跑后 kill 成功、阻断新派发、release 后恢复；见 `docs/RELEASE-KILL-DRILL.md`
+- 回滚演练：dry-run 恢复可阻断真跑；SQLite `.backup` 恢复通过；版本降级重装仍待 GA 前执行；见 `docs/RELEASE-ROLLBACK-DRILL.md`
 
 ---
 
