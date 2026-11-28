@@ -18,7 +18,8 @@
 | 通知链路 | Apprise `json://` sink 实际收到 | `docs/RELEASE-SMOKE.md` |
 | `/metrics` | loopback 抓取成功，新指标存在 | `docs/RELEASE-SMOKE.md` |
 | 沙箱预检 | 正确 BLOCKED | 缺 image / Docker / non-local Paseo host |
-| 本地 release gate | NO-GO，唯一 blocking 为 sandbox_preflight | `pro release-gate --json` |
+| 本地 release gate（macOS 开发机） | NO-GO，唯一 blocking 为 sandbox_preflight | `pro release-gate --json` |
+| Linux release gate（WSL Ubuntu） | **GO**，全部 checks 通过 | `docs/RELEASE-LINUX-VERIFICATION.md` |
 
 ## 2. Workstream 状态
 

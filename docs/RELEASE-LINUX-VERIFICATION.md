@@ -112,3 +112,19 @@ pro sandbox --json
 2. 或在 `FLEET_SANDBOX_PASEO_HOST` 上提供已有 provider 的容器化 daemon；
 3. 配置 `FLEET_NOTIFY_URLS` 与 Prometheus；
 4. 按 `RELEASE-RUNBOOK.md` 执行 3 个项目、kill/rollback 演练，并留下 run_id / SHA / 成本 / 验证输出。
+
+## 7. 完整 release gate（WSL）
+
+在 WSL 的 release 分支克隆中运行：
+
+```text
+Release gate: GO
+  [ok] package_version: found 2.4.0, expected 2.4.0
+  [ok] release_docs: all present
+  [ok] sandbox_preflight: all passed
+  [ok] package_artifact: quotapilot-2.4.0-py3-none-any.whl
+  [ok] metrics_scrape: loopback /metrics returned Prometheus text
+  [ok] git_clean: clean
+```
+
+这是首次在真实 Linux 环境中让完整本地发布门禁达到 GO。剩余 GA 证据是 provider 可用性、Prometheus 实际抓取、3 个真实项目 Alpha 灰度与 kill/rollback 演练。
