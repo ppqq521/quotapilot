@@ -51,19 +51,14 @@
 
 - Docker/WSL、官方 Paseo 容器、Prometheus 实抓、3 个宿主 Paseo 项目、1 个官方容器 E2E、kill/rollback、wheel 安装与版本回滚。
 
-## 4. 人工执行入口
+## 4. 人类发布动作
 
-按 [`RELEASE-RUNBOOK.md`](RELEASE-RUNBOOK.md) 执行：
+技术验证已完成，剩余由人类执行：
 
-- 构建 `deploy/sandbox-image.Dockerfile`
-- 准备容器化 Paseo daemon
-- 配置 `~/.config/pro-maximizer/secrets.env`
-- 运行 `pro sandbox --json`，必须 `ok=true`
-- 配置 Prometheus，确认 target UP
-- 在干净 macOS/Linux 安装 wheel
-- 运行 3 个真实项目，记录 run_id / SHA / 成本 / 验证输出
-- 跑 kill 与 rollback 演练
-- 最后运行 `pro release-gate --json`，必须 `ok=true`
+- Alpha/RC 7 天观察记录
+- 人类 Go/No-Go
+- 合并 `main`、打 `v1.0.0` tag、push、发布 Notes
+- 如需回顾环境步骤，见 [`RELEASE-RUNBOOK.md`](RELEASE-RUNBOOK.md)
 
 ## 5. 当前结论
 

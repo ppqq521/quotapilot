@@ -40,7 +40,7 @@ quotapilot_budget_actual_usd 0.0
 .venv/bin/python bin/fleet sandbox --json
 ```
 
-当前结果：`ok=false`，缺少 `FLEET_SANDBOX_IMAGE`、`FLEET_SANDBOX_PASEO_HOST`，本机无 Docker。这是正确的 fail-closed 行为。
+macOS 开发机结果：`ok=false`，缺少 `FLEET_SANDBOX_IMAGE`、`FLEET_SANDBOX_PASEO_HOST`，本机无 Docker；这是预期的 fail-closed 行为。Linux/WSL 官方容器环境 `ok=true`。
 
 ## 4. 发布工件
 

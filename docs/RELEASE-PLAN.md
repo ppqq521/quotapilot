@@ -10,11 +10,11 @@
 - W2/W3 完成：`execute_sandbox()` / `make_sandbox_runner()` / `FLEET_SANDBOX_IMAGE` + `FLEET_SANDBOX_PASEO_HOST` 双闸门；verifier 沙箱 runner；固定 SHA 审批；跨进程领取；kill 全量对账；预算预留与实耗回写（提交 `86146d5` 至 `877fc25`）
 - W4 完成：`/metrics` 新指标已 loopback 实测；通知链路用 `json://` sink 端到端实测成功（见 `docs/RELEASE-SMOKE.md`）；`deploy/prometheus.yml` / `deploy/alerts.yml` 已添加；CI 增加 notify-smoke job；Prometheus 2.45.3 在 WSL 实际抓取 `quotapilot` target 为 UP 且查询到 `quotapilot_kill_switch`（见 `docs/RELEASE-LINUX-VERIFICATION.md`）。
 - W5 起步：CI 覆盖 `release/**`；coverage 门槛 70%（核心模块 80% 目标部分达成）；`build` job 构建 sdist/wheel、校验元数据并上传 artifact；本地已用 wheel 在临时 venv 干净安装验证（见 `docs/RELEASE-ARTIFACTS.md`）
-- W5 新增：`pro sandbox` 预检命令，检查 sandbox image、Docker、非本地 Paseo endpoint 与 JSON 可达性；当前本机实测正确返回 BLOCKED（缺 image/host/docker）
+- W5 新增：`pro sandbox` 预检命令；Linux/WSL 官方容器环境实测 `ok=true`，macOS 本机无 Docker 属预期 fail-closed
 - W5 覆盖率：core 模块全部达到 ≥80%（executor 82%、verifier 85%、worktree 86%、cockpit 80%、agent_registry 90%），全项目 72%；CI coverage 门槛 70%
-- W5 新增：`pro release-gate` 本地发布门禁，检查版本、发布文档、沙箱预检、wheel 工件、loopback metrics 与 git clean；当前正确返回 NO-GO（沙箱未配置）
+- W5 新增：`pro release-gate` 本地发布门禁；Linux/WSL 官方容器环境返回 `GO`，macOS 本机仅因无 Docker 显示预期 `NO-GO`
 - W5 新增：`docs/RELEASE-RUNBOOK.md` 与 `deploy/sandbox-image.Dockerfile`，覆盖容器化 Paseo、沙箱镜像、通知、Prometheus、干净安装、Alpha 灰度、kill/rollback 演练
-- 审计：`docs/RELEASE-AUDIT.md` 汇总本地证据与外部阻塞；当前本地 release gate 只差 `sandbox_preflight`
+- 审计：`docs/RELEASE-AUDIT.md` 汇总本地证据与完整门禁结果；Linux/WSL 官方容器环境已 **GO**
 - Linux 验证：WSL Ubuntu 24.04 上 Docker 29.1.3、`quotapilot-sandbox:1.0` 与官方 Paseo 0.18.1 容器已跑通；`pro sandbox --json` 全绿；容器内 QuotaPilot E2E 已完成（run `run-2611282118-8a94`）；Linux release gate 达到 **GO**；见 `docs/RELEASE-LINUX-VERIFICATION.md` 与 `docs/RELEASE-CONTAINER-E2E.md`
 - Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free`、`pi/magpie/workbuddy/hy4flash-free`、`pi/magpie/raccoon/sn-deepseek-v4-1-flash-1017` 均已实测；见 `docs/RELEASE-SMOKE.md` / `docs/RELEASE-CONTAINER-E2E.md`
 - Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free` 在 Mac 与 Windows Paseo 均完成冒烟，CostUsd 0；见 `docs/RELEASE-SMOKE.md`
@@ -45,21 +45,12 @@
 ## 0. 当前基线
 
 - 分支：`main`
-- 本地最新提交：`2537c77`（尚未 push，`origin/main` 落后 1 个提交）
-- 测试源码含 117 个测试方法；此前本地运行 117 项全绿，**候选提交仍需重新实录测试结果**
+- 包版本：`2.4.0`
+- 全量测试：**153 项全绿**（本地 macOS + CI matrix）
 - 驾驶舱：`http://127.0.0.1:7788`，三页布局、可视化总览、雷达/热力图、DAG 画布已实现
 - 已完成：Phase 0 / A / B / C / D(MVP) 全部合并
-- 关键未完成项：
-  - `sandbox.py` 只能生成 Docker argv 预览，`dry_run=False` 直接报错
-  - 实际 `PaseoClient` 与 verifier 仍在宿主机执行
-  - 审批按可变分支名合并，未绑定已验证 SHA
-  - `advance_run()` 使用进程内 `RLock`，缺跨进程对账
-  - kill 只扫描最近 50 条记录，停止失败仍标记 killed
-  - 预算主要累计估算 RealCost，缺实际支出对账
-  - 调研后端用 `setdefault`，缺运行时拒绝 Google 算力配置的证据
-  - `pyproject.toml` 版本为 `2.3.0`
-  - CI 只有 Linux/macOS × Python 3.11/3.13 + unittest + bootstrap 语法检查
-  - `docs/ROADMAP.md` 仍写 Phase D「未开始」，`AGENTS.md` 仍写 110 测试和 Phase A 分支，双语 README 仍写 v1.0「next」
+- 已完成验证：官方 Paseo 容器 Agent E2E、3 个宿主 Paseo 项目 E2E、Prometheus 实抓、kill/rollback、干净安装/升级/卸载、Linux/WSL `pro release-gate --json` GO
+- 当前剩余：仅人类发布节奏（7 天 Alpha/RC 观察、Go/No-Go、合并 main、tag、push）
 
 ---
 
