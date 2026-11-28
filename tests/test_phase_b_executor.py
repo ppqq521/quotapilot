@@ -63,6 +63,13 @@ class TestExecutorDryRun(unittest.TestCase):
         # never auto-grant bypass/yolo permissions
         self.assertNotIn("bypass", " ".join(c.argv).lower())
 
+    def test_build_call_pi_provider_omits_mode(self):
+        assign = _assign(provider="pi", model="magpie/opencode-go/hy4-flash-free", mode="auto")
+        c = ex.build_call("goal", assign, run_id="run-abcdef123456", repo="/tmp/repo")
+        self.assertEqual(c.mode, "")
+        self.assertNotIn("--mode", c.argv)
+        self.assertIn("pi/magpie/opencode-go/hy4-flash-free", c.argv)
+
     def test_dispatch_dry_run_creates_no_agent(self):
         with tempfile.TemporaryDirectory() as td:
             db = FleetDB(Path(td) / "t.sqlite")
@@ -132,6 +139,12 @@ class TestExecutorDryRun(unittest.TestCase):
         st = client.status("a1")
         self.assertEqual(st["status"], "idle")
         self.assertEqual(st["actual_cost_usd"], 0.2)
+
+        client._exec = mock.Mock(return_value='{"Id": "a1", "Status": "idle", "Cwd": "/wt", "LastUsage": {"CostUsd": 0.3}}')
+        upper = client.status("a1")
+        self.assertEqual(upper["status"], "idle")
+        self.assertEqual(upper["cwd"], "/wt")
+        self.assertEqual(upper["actual_cost_usd"], 0.3)
 
         client._exec = mock.Mock(return_value='{"id": "agent-1", "cwd": "/wt"}')
         call = ex.PaseoCall(node_id="n1", provider="codex", model="m", title="t", prompt="p",

@@ -229,7 +229,7 @@ class PaseoClient:
         return {
             "status": str(_dig(data, ("status", "state")) or "unknown").lower(),
             "cwd": _dig(data, ("cwd", "worktreePath")),
-            "actual_cost_usd": data.get("actualCostUsd", data.get("actual_cost_usd")),
+            "actual_cost_usd": float(_dig(data, ("actualCostUsd", "actual_cost_usd", "costUsd")) or 0) or None,
         }
 
     def stop(self, agent_id: str, delete: bool = False) -> None:
@@ -237,12 +237,14 @@ class PaseoClient:
 
 
 def _dig(data: Any, keys: tuple[str, ...], depth: int = 3) -> str:
-    """Find the first of ``keys`` in a (possibly nested) Paseo JSON blob."""
+    """Find the first of ``keys`` (case-insensitive) in a Paseo JSON blob."""
     if depth < 0 or not isinstance(data, dict):
         return ""
+    lowered = {str(k).lower(): v for k, v in data.items()}
     for key in keys:
-        if isinstance(data.get(key), (str, int)) and str(data[key]):
-            return str(data[key])
+        value = lowered.get(key.lower())
+        if isinstance(value, (str, int, float)) and str(value):
+            return str(value)
     for value in data.values():
         if isinstance(value, dict):
             found = _dig(value, keys, depth - 1)
@@ -381,6 +383,9 @@ def build_call(
     prompt = build_prompt(goal, a, prior_failure)
     mode = str(a.get("mode") or "")
     thinking = str(a.get("thinking") or "")
+    if provider.strip().lower() == "pi":
+        # Pi has no provider-specific modes; passing --mode fails agent creation.
+        mode = ""
     title = f"[{run_id[-6:]}] {a.get('node_id')}: {a.get('title')}"[:80]
     labels = {"fleet_run": run_id, "fleet_node": str(a.get("node_id")), "fleet_tier": str(tier_idx), "notify": "finish"}
     argv = ["paseo", "run", "--no-wait", "--json", "--title", title, "--provider", f"{provider}/{model}"]
