@@ -34,7 +34,7 @@ from fleet_hub.agent_registry import (
     invalidate_catalog_cache,
     load_paseo_catalog,
 )
-from fleet_hub.cockpit import CockpitServer
+from cockpit_client import CockpitServer, HTTPConnection, urlopen
 from fleet_hub.cockpit_ui import render_plan_section, STRINGS
 from fleet_hub.config import RuntimeSecrets
 from fleet_hub.db import FleetDB
@@ -727,7 +727,7 @@ class TestCockpitPlanEndpoint(unittest.TestCase):
         return c, port, t
 
     def _post(self, port: int, payload: dict, as_json: bool = True):
-        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        conn = HTTPConnection("127.0.0.1", port, timeout=10)
         if as_json:
             conn.request("POST", "/api/plan", body=json.dumps(payload), headers={"Content-Type": "application/json"})
         else:
@@ -761,7 +761,7 @@ class TestCockpitPlanEndpoint(unittest.TestCase):
 
                     # 3) No plan yet.
                     with self.assertRaises(urllib.error.HTTPError) as ctx:
-                        urllib.request.urlopen(f"http://127.0.0.1:{port}/api/plan", timeout=5)
+                        urlopen(f"http://127.0.0.1:{port}/api/plan", timeout=5)
                     self.assertEqual(ctx.exception.code, 404)
 
                     # 4) Happy path.
@@ -779,12 +779,12 @@ class TestCockpitPlanEndpoint(unittest.TestCase):
                     self.assertTrue(data["human_approval_required"])
 
                     # 5) Persisted + readable via GET and rendered in the cockpit page.
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/plan", timeout=5) as resp:
+                    with urlopen(f"http://127.0.0.1:{port}/api/plan", timeout=5) as resp:
                         got = json.loads(resp.read().decode("utf-8"))
                     self.assertTrue(got["ok"])
                     self.assertEqual(got["plan"]["goal"], data["goal"])
                     with mock.patch("fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap):
-                        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as resp:
+                        with urlopen(f"http://127.0.0.1:{port}/", timeout=10) as resp:
                             page = resp.read().decode("utf-8")
                     self.assertIn("planSection", page)
                     self.assertIn("自动编排预览", page)
@@ -840,7 +840,7 @@ class TestCockpitPlanEndpoint(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="plan-http-") as td:
             c, port, t = self._server(td)
             try:
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn = HTTPConnection("127.0.0.1", port, timeout=5)
                 conn.request(
                     "POST",
                     "/api/plan",

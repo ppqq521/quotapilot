@@ -45,6 +45,8 @@ pro daemon      # 打开 http://127.0.0.1:7788
 
 > 需要 **Python ≥ 3.11**；macOS/Linux 可装后台服务（`pro service install`），Windows 前台运行 `python bin/fleet daemon`。首次：`cp .env.example ~/.config/pro-maximizer/secrets.env && chmod 600 ~/.config/pro-maximizer/secrets.env`。
 
+驾驶舱使用 HTTP Basic 登录。用户名为 `quotapilot`，密码保存在 `fleet.sqlite` 同目录的 `cockpit.password`（状态目录可用 `FLEET_STATE_DIR` 指定）。使用 Prometheus 时，将密码文件只读挂载到 `deploy/prometheus.yml` 配置的路径。
+
 ## 🧭 它怎么工作
 
 ```

@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import hmac
 import json
+import os
+import secrets
+import stat
+import tempfile
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -43,6 +50,30 @@ SECRET_SETTINGS = (
 )
 
 
+def _cockpit_password(path: Path) -> str:
+    # Publish a fully written, owner-only file atomically across daemon starts.
+    if not path.exists():
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
+            try:
+                tmp.write(secrets.token_hex(32))
+                tmp.flush()
+                try:
+                    os.link(tmp.name, path)
+                except FileExistsError:
+                    pass
+            finally:
+                os.unlink(tmp.name)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "r", encoding="ascii") as stream:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise PermissionError(f"Cockpit password requires an owner-only regular file: {path}")
+        password = stream.read(65)
+    if len(password) != 64 or any(c not in "0123456789abcdef" for c in password):
+        raise ValueError(f"Invalid cockpit password file: {path}")
+    return password
+
+
 class CockpitServer:
     """Thread-safe wrapper around ThreadingHTTPServer bound strictly to 127.0.0.1."""
 
@@ -51,8 +82,11 @@ class CockpitServer:
         self.ai_hub = ai_hub
         self.port = port
         self.csrf_token = self.db.get_or_create_csrf_token()
+        password = _cockpit_password(db.db_path.with_name("cockpit.password"))
+        self._authorization = b"Basic " + base64.b64encode(f"quotapilot:{password}".encode())
         self._serving = False
         self.server = ThreadingHTTPServer(("127.0.0.1", port), self._make_handler())
+        self.port = self.server.server_port
 
     def serve_forever(self) -> None:
         self._serving = True
@@ -70,6 +104,8 @@ class CockpitServer:
         cockpit = self
 
         class Handler(BaseHTTPRequestHandler):
+            timeout = 5.0
+
             def log_message(self, format: str, *args: Any) -> None:
                 return
 
@@ -95,33 +131,63 @@ class CockpitServer:
                 self.send_header("Content-Length", "0")
                 self.end_headers()
 
-            def _is_same_origin(self) -> bool:
-                origin = self.headers.get("Origin", "")
-                if origin and not (
-                    origin.startswith(f"http://127.0.0.1:{cockpit.port}")
-                    or origin.startswith(f"http://localhost:{cockpit.port}")
-                ):
+
+            def _authorized(self) -> bool:
+                hosts = {f"localhost:{cockpit.port}", f"127.0.0.1:{cockpit.port}"}
+                host_values = self.headers.get_all("Host", [])
+                if len(host_values) != 1 or host_values[0] not in hosts:
+                    self.send_error(403)
+                    return False
+                supplied = self.headers.get("Authorization", "").encode("latin-1")
+                if not hmac.compare_digest(supplied, cockpit._authorization):
+                    self.send_response(401)
+                    self.send_header("WWW-Authenticate", 'Basic realm="QuotaPilot"')
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
                     return False
                 return True
 
-            def _read_body(self) -> str:
-                if "chunked" in (self.headers.get("Transfer-Encoding", "")).lower():
-                    chunks: list[bytes] = []
-                    while True:
-                        line = self.rfile.readline().strip()
-                        if not line:
-                            continue
-                        size = int(line.split(b";", 1)[0], 16)
-                        if size == 0:
-                            self.rfile.readline()
-                            break
-                        chunks.append(self.rfile.read(size))
-                        self.rfile.readline()
-                    return b"".join(chunks).decode("utf-8", errors="replace")
-                length = int(self.headers.get("Content-Length", "0") or 0)
-                return self.rfile.read(min(length, 65536)).decode("utf-8", errors="replace")
+            def _is_same_origin(self) -> bool:
+                origins = self.headers.get_all("Origin", [])
+                return not origins or origins == ["http://" + self.headers["Host"]]
+
+            def _read_body(self) -> str | None:
+                if "Transfer-Encoding" in self.headers:
+                    self.send_error(400, "Transfer encoding unsupported")
+                    return None
+                lengths = self.headers.get_all("Content-Length", [])
+                if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit():
+                    self.send_error(400, "Invalid Content-Length")
+                    return None
+                digits = lengths[0].lstrip("0") or "0"
+                if len(digits) > 5 or int(digits) > 65536:
+                    self.send_error(413)
+                    return None
+                length = int(digits)
+                data = bytearray()
+                deadline = time.monotonic() + self.timeout
+                while len(data) < length:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        self.send_error(408)
+                        return None
+                    self.connection.settimeout(remaining)
+                    try:
+                        chunk = self.rfile.read1(length - len(data))
+                    except TimeoutError:
+                        self.connection.settimeout(self.timeout)
+                        self.send_error(408)
+                        return None
+                    if not chunk:
+                        self.send_error(400, "Incomplete body")
+                        return None
+                    data.extend(chunk)
+                self.connection.settimeout(self.timeout)
+                return data.decode("utf-8", errors="replace")
 
             def do_GET(self) -> None:
+                if not self._authorized():
+                    return
                 parsed = urllib.parse.urlparse(self.path)
                 qs = urllib.parse.parse_qs(parsed.query)
                 privacy_q = qs.get("privacy", [""])[0]
@@ -224,6 +290,8 @@ class CockpitServer:
                 self._send_json(404, {"error": "not_found"})
 
             def do_POST(self) -> None:
+                if not self._authorized():
+                    return
                 ctype = self.headers.get("Content-Type", "")
                 is_json = "application/json" in ctype
 
@@ -235,9 +303,14 @@ class CockpitServer:
                     return
 
                 raw_body = self._read_body()
+                if raw_body is None:
+                    return
                 if is_json:
                     try:
                         form = json.loads(raw_body)
+                        if not isinstance(form, dict):
+                            self.send_error(400, "Expected JSON object")
+                            return
                     except json.JSONDecodeError:
                         self._send_json(400, {"ok": False, "error": "invalid_json"})
                         return

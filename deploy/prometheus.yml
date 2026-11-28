@@ -8,6 +8,9 @@ rule_files:
 
 scrape_configs:
   - job_name: quotapilot
+    basic_auth:
+      username: quotapilot
+      password_file: /run/secrets/quotapilot-cockpit-password
     static_configs:
       - targets: ["127.0.0.1:7788"]
     metrics_path: /metrics

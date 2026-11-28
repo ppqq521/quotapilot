@@ -11,13 +11,13 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
 import urllib.error
-from urllib.request import Request, urlopen
+from urllib.request import Request
 from unittest.mock import Mock, patch
 
 from fleet_hub import executor
 from fleet_hub.agent_registry import Capability, CapabilityMatrix, PaseoCatalog, Price, build_capability_matrix, load_paseo_catalog
 from fleet_hub.cli import cmd_value
-from fleet_hub.cockpit import CockpitServer
+from cockpit_client import CockpitServer, urlopen
 from fleet_hub.config import RuntimeSecrets
 from fleet_hub.db import FleetDB
 from fleet_hub.notifier import notify_event

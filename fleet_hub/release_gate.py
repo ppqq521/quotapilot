@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import http.client
 import json
 import subprocess
 import tomllib
@@ -10,7 +12,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from .config import HUB_ROOT, RuntimeSecrets
+from .config import DB_PATH, HUB_ROOT, RuntimeSecrets, load_secrets
 from .sandbox_verify import verify_sandbox_environment
 
 
@@ -18,6 +20,19 @@ MetricFetcher = Callable[[str, float], str]
 
 
 def _fetch_metrics(url: str, timeout: float) -> str:
+    port = load_secrets().fleet_port
+    if url == f"http://127.0.0.1:{port}/metrics":
+        password = DB_PATH.with_name("cockpit.password").read_text(encoding="ascii")
+        auth = base64.b64encode(f"quotapilot:{password}".encode()).decode("ascii")
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+        try:
+            conn.request("GET", "/metrics", headers={"Authorization": "Basic " + auth})
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ValueError(f"metrics returned HTTP {response.status}")
+            return response.read().decode("utf-8", "replace")
+        finally:
+            conn.close()
     with urllib.request.urlopen(url, timeout=timeout) as response:
         return response.read().decode("utf-8", "replace")
 
@@ -26,7 +41,7 @@ def evaluate_release_gate(
     *,
     repo_root: Path = HUB_ROOT,
     secrets: RuntimeSecrets | None = None,
-    metrics_url: str = "http://127.0.0.1:7788/metrics",
+    metrics_url: str | None = None,
     metric_fetcher: MetricFetcher | None = None,
     timeout: float = 5.0,
 ) -> dict[str, Any]:
@@ -74,7 +89,8 @@ def evaluate_release_gate(
 
     fetcher = metric_fetcher or _fetch_metrics
     try:
-        metrics = fetcher(metrics_url, timeout)
+        url = metrics_url or f"http://127.0.0.1:{(secrets or load_secrets()).fleet_port}/metrics"
+        metrics = fetcher(url, timeout)
         record("metrics_scrape", "quotapilot_kill_switch" in metrics, "loopback /metrics returned Prometheus text")
     except Exception as exc:  # noqa: BLE001
         record("metrics_scrape", False, f"{type(exc).__name__}: {exc}")

@@ -217,7 +217,7 @@ class TestExecutorDryRun(unittest.TestCase):
         cleaned = scrub_env({
             "PATH": "/bin", "HOME": "/tmp", "GITHUB_TOKEN": "x", "HF_TOKEN": "x",
             "AWS_SECRET_ACCESS_KEY": "x", "FLEET_NOTIFY_URLS": "tgram://x",
-            "OPENAI_API_KEY": "x", "SSH_AUTH_SOCK": "/tmp/sock", "KEEP_ME": "ok",
+            "OPENAI_API_KEY": "x", "SSH_AUTH_SOCK": "/tmp/sock", "PGPASSFILE": "/private/pass", "KEEP_ME": "ok",
         }, keep=("KEEP_ME",))
         self.assertEqual(cleaned, {"PATH": "/bin", "HOME": "/tmp", "KEEP_ME": "ok"})
 

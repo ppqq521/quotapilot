@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -105,36 +104,19 @@ PLAYWRIGHT_BROWSERS_DIR = os.environ.get(
 )
 
 
-_ENV_CONFLICT_RE = re.compile(
-    r"(API_KEY|AUTH_TOKEN|OAUTH.*TOKEN|(^|_)TOKEN($|_)|(^|_)SECRET($|_)|"
-    r"(^|_)PASSWORD($|_)|(^|_)CREDENTIAL(S)?($|_)|(^|_)KEY($|_))",
-    re.IGNORECASE,
-)
-_ENV_CONFLICT_EXACT = frozenset({
-    "ANTHROPIC_BASE_URL", "SSH_AUTH_SOCK", "FLEET_NOTIFY_URLS",
-    "GOOGLE_APPLICATION_CREDENTIALS", "DATABASE_URL",
-    "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
-    "GITHUB_TOKEN", "HF_TOKEN",
+_EXECUTOR_ENV = frozenset({
+    "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "TZ",
+    "TMPDIR", "TMP", "TEMP", "SYSTEMROOT", "SystemRoot", "WINDIR",
+    "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PATHEXT",
+    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME",
+    "LC_ALL", "LC_CTYPE", "LC_MESSAGES", "LC_COLLATE", "LC_NUMERIC", "LC_TIME",
 })
 
 
 def scrub_env(env: "os._Environ[str] | dict[str, str]", keep: "tuple[str, ...] | list[str] | set[str] | frozenset[str]" = ()) -> dict[str, str]:
-    """Copy ``env`` without credentials that would override subscription auth.
-
-    Drops every ``*_API_KEY`` / ``*_AUTH_TOKEN`` / ``*OAUTH*TOKEN`` and ``ANTHROPIC_BASE_URL``
-    unless explicitly allow-listed via ``keep`` (``FLEET_EXECUTOR_KEEP_ENV``).  Subscription
-    OAuth is never forwarded to third-party tooling.
-    """
-    keep_set = {k.strip() for k in keep if k and k.strip()}
-    out: dict[str, str] = {}
-    for key, value in env.items():
-        if key in keep_set:
-            out[key] = value
-        elif key in _ENV_CONFLICT_EXACT or _ENV_CONFLICT_RE.search(key):
-            continue
-        else:
-            out[key] = value
-    return out
+    """Forward process basics and names explicitly approved by the operator."""
+    allowed = _EXECUTOR_ENV.union(key.strip() for key in keep)
+    return {key: value for key, value in env.items() if key in allowed}
 
 
 def wrap_cmd(cmd: list[str]) -> list[str]:

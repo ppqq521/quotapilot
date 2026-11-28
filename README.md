@@ -45,6 +45,8 @@ pro daemon      # open http://127.0.0.1:7788
 
 > Requires **Python ≥ 3.11**. macOS/Linux can install a background service (`pro service install`); Windows runs `python bin/fleet daemon` in the foreground. First run: `cp .env.example ~/.config/pro-maximizer/secrets.env && chmod 600 ~/.config/pro-maximizer/secrets.env`.
 
+Use HTTP Basic login with username `quotapilot` and the generated password in `cockpit.password` beside `fleet.sqlite` (under `FLEET_STATE_DIR`). For Prometheus, mount this file read-only at the path configured in `deploy/prometheus.yml`.
+
 ## 🧭 How it works
 
 ```

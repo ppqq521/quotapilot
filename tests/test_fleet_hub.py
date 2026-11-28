@@ -40,7 +40,7 @@ from fleet_hub.burn_advisor import (
     build_burn_recommendations,
     compute_routing_verdict,
 )
-from fleet_hub.cockpit import CockpitServer
+from cockpit_client import CockpitServer, HTTPConnection, urlopen
 from fleet_hub.cockpit_ui import render_cockpit_page
 from fleet_hub.config import RuntimeSecrets, mask_email, save_settings_patch
 from fleet_hub.db import FleetDB
@@ -172,7 +172,7 @@ class TestFleetHub(unittest.TestCase):
             t = threading.Thread(target=cockpit.serve_forever, daemon=True)
             t.start()
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=5) as resp:
+                with urlopen(f"http://127.0.0.1:{port}/api/health", timeout=5) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                     self.assertTrue(data["ok"])
                     self.assertIn("notify_enabled", data)
@@ -184,7 +184,7 @@ class TestFleetHub(unittest.TestCase):
                     method="POST",
                 )
                 with self.assertRaises(urllib.error.HTTPError) as ctx:
-                    urllib.request.urlopen(req, timeout=5)
+                    urlopen(req, timeout=5)
                 self.assertEqual(ctx.exception.code, 403)
             finally:
                 cockpit.shutdown()
@@ -228,7 +228,7 @@ class TestFleetHub(unittest.TestCase):
             t = threading.Thread(target=c2.serve_forever, daemon=True)
             t.start()
             try:
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn = HTTPConnection("127.0.0.1", port, timeout=5)
                 conn.request("GET", "/api/approve")
                 r_get = conn.getresponse()
                 r_get.read()
@@ -282,7 +282,7 @@ class TestFleetHub(unittest.TestCase):
                     "lens": None,
                 }
                 with mock.patch("fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap):
-                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    conn = HTTPConnection("127.0.0.1", port, timeout=5)
                     body = urllib.parse.urlencode({"csrf": c.csrf_token})
                     conn.request(
                         "POST",
@@ -475,7 +475,7 @@ class TestFleetHub(unittest.TestCase):
                 with mock.patch("fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap), mock.patch(
                     "fleet_hub.cockpit.apply_ultra_team", return_value=(True, "synced 5 bots")
                 ):
-                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    conn = HTTPConnection("127.0.0.1", port, timeout=5)
                     conn.request("GET", "/api/sync-maus-team")
                     r_get = conn.getresponse()
                     r_get.read()
@@ -551,7 +551,7 @@ class TestFleetHub(unittest.TestCase):
                 with mock.patch("fleet_hub.cockpit.save_settings_patch") as p_save, mock.patch(
                     "fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap
                 ):
-                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    conn = HTTPConnection("127.0.0.1", port, timeout=5)
                     body = urllib.parse.urlencode(
                         {
                             "csrf": c.csrf_token,
@@ -635,7 +635,7 @@ class TestFleetHub(unittest.TestCase):
                 with mock.patch("fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap), mock.patch(
                     "fleet_hub.cockpit.sync_gcp_credits_live", return_value=(True, "ok", parsed)
                 ):
-                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    conn = HTTPConnection("127.0.0.1", port, timeout=5)
                     conn.request("GET", "/?lang=zh&privacy=1")
                     r_html = conn.getresponse()
                     html_txt = r_html.read().decode("utf-8")
@@ -819,12 +819,12 @@ class TestFleetHub(unittest.TestCase):
                 ), mock.patch(
                     "fleet_hub.cockpit.rebalance_openmausbot_models", return_value=(True, "rebalanced 1", [{"bot": "Ultra Chief"}])
                 ):
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=5) as resp:
+                    with urlopen(f"http://127.0.0.1:{port}/api/state", timeout=5) as resp:
                         st = json.loads(resp.read().decode("utf-8"))
                         self.assertIn("routing", st)
                         self.assertEqual(st["routing"]["mode"], "5h_harvest")
 
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/?lang=en&privacy=1", timeout=5) as resp_html:
+                    with urlopen(f"http://127.0.0.1:{port}/?lang=en&privacy=1", timeout=5) as resp_html:
                         page = resp_html.read().decode("utf-8")
                         self.assertIn("antigravity/claude-sonnet-5-5", page)
                         self.assertIn("Antigravity Claude 5h Rolling", page)
@@ -842,7 +842,7 @@ class TestFleetHub(unittest.TestCase):
                         headers={"Content-Type": "application/json"},
                         method="POST",
                     )
-                    with urllib.request.urlopen(req_wake, timeout=5) as r_w:
+                    with urlopen(req_wake, timeout=5) as r_w:
                         self.assertTrue(json.loads(r_w.read().decode("utf-8"))["ok"])
 
                     req_reb = urllib.request.Request(
@@ -851,7 +851,7 @@ class TestFleetHub(unittest.TestCase):
                         headers={"Content-Type": "application/json"},
                         method="POST",
                     )
-                    with urllib.request.urlopen(req_reb, timeout=5) as r_r:
+                    with urlopen(req_reb, timeout=5) as r_r:
                         res_r = json.loads(r_r.read().decode("utf-8"))
                         self.assertTrue(res_r["ok"])
                         self.assertEqual(len(res_r["changes"]), 1)
@@ -1169,7 +1169,7 @@ class TestFleetHub(unittest.TestCase):
                     "fleet_hub.cockpit.check_github_starred",
                     return_value={"ok": True, "repo": "ppqq521/quotapilot", "url": "https://github.com/ppqq521/quotapilot", "gh_available": True, "starred": False},
                 ):
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/?lang=zh", timeout=5) as resp_html:
+                    with urlopen(f"http://127.0.0.1:{port}/?lang=zh", timeout=5) as resp_html:
                         page = resp_html.read().decode("utf-8")
                         self.assertIn('id="starPrompt"', page)
                         self.assertIn('id="btnTopStar"', page)
@@ -1188,10 +1188,10 @@ class TestFleetHub(unittest.TestCase):
                         headers={"Content-Type": "application/json"},
                         method="POST",
                     )
-                    with urllib.request.urlopen(req_op, timeout=5) as resp_op:
+                    with urlopen(req_op, timeout=5) as resp_op:
                         self.assertTrue(json.loads(resp_op.read().decode("utf-8"))["ok"])
 
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/github-star", timeout=5) as resp_chk:
+                    with urlopen(f"http://127.0.0.1:{port}/api/github-star", timeout=5) as resp_chk:
                         chk = json.loads(resp_chk.read().decode("utf-8"))
                         self.assertTrue(chk["ok"])
                         self.assertFalse(chk["starred"])
@@ -1206,7 +1206,7 @@ class TestFleetHub(unittest.TestCase):
                     method="POST",
                 )
                 with self.assertRaises(urllib.error.HTTPError) as ctx_dis:
-                    urllib.request.urlopen(req_bad_dis, timeout=5)
+                    urlopen(req_bad_dis, timeout=5)
                 self.assertEqual(ctx_dis.exception.code, 403)
 
                 req_dis = urllib.request.Request(
@@ -1215,7 +1215,7 @@ class TestFleetHub(unittest.TestCase):
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with urllib.request.urlopen(req_dis, timeout=5) as resp_dis:
+                with urlopen(req_dis, timeout=5) as resp_dis:
                     self.assertTrue(json.loads(resp_dis.read().decode("utf-8"))["ok"])
                 self.assertTrue(db.get_usage_maturity()["dismissed"])
 
@@ -1226,7 +1226,7 @@ class TestFleetHub(unittest.TestCase):
                     method="POST",
                 )
                 with self.assertRaises(urllib.error.HTTPError) as ctx:
-                    urllib.request.urlopen(req_bad, timeout=5)
+                    urlopen(req_bad, timeout=5)
                 self.assertEqual(ctx.exception.code, 403)
 
                 with mock.patch(
@@ -1239,7 +1239,7 @@ class TestFleetHub(unittest.TestCase):
                         headers={"Content-Type": "application/json"},
                         method="POST",
                     )
-                    with urllib.request.urlopen(req_ok, timeout=5) as resp_ok:
+                    with urlopen(req_ok, timeout=5) as resp_ok:
                         body_ok = json.loads(resp_ok.read().decode("utf-8"))
                         self.assertTrue(body_ok["ok"])
                         self.assertTrue(body_ok["starred"])
@@ -1256,7 +1256,7 @@ class TestFleetHub(unittest.TestCase):
                         headers={"Content-Type": "application/json"},
                         method="POST",
                     )
-                    with urllib.request.urlopen(req_fb, timeout=5) as resp_fb:
+                    with urlopen(req_fb, timeout=5) as resp_fb:
                         body_fb = json.loads(resp_fb.read().decode("utf-8"))
                         self.assertFalse(body_fb["ok"])
                         self.assertEqual(body_fb["via"], "browser")
