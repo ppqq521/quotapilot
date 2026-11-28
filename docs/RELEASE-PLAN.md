@@ -18,6 +18,7 @@
 - Linux 验证：WSL Ubuntu 24.04 上 Docker 29.1.3、`quotapilot-sandbox:1.0` 与容器化 Paseo 0.18.0 已跑通，`pro sandbox --json` 全绿；Linux release gate 达到 **GO**；见 `docs/RELEASE-LINUX-VERIFICATION.md`
 - Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free` 在 Mac 与 Windows Paseo 均完成冒烟，CostUsd 0；见 `docs/RELEASE-SMOKE.md`
 - Magpie 端到端：`pro plan` → `dispatch --run` → Pi Agent → verifier → 人工按固定 SHA 合并全链路跑通；已连续完成 3 个临时项目（run `run-2611281623-86ed` / `run-2611281644-05b4` / `run-2611281645-a72f`，CostUsd 0）；见 `docs/RELEASE-MAGPIE-E2E.md`
+- kill switch 真实演练：`run-2611281830-82b5` 真跑后 kill 成功、阻断新派发、release 后恢复；见 `docs/RELEASE-KILL-DRILL.md`
 
 ---
 
