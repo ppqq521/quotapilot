@@ -9,7 +9,7 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import patch
 
-from fleet_hub import release_gate
+from fleet_hub import cli, release_gate
 
 
 class TestReleaseGate(unittest.TestCase):
@@ -41,6 +41,18 @@ class TestReleaseGate(unittest.TestCase):
                 )
             self.assertTrue(result["ok"], result)
             self.assertIn("Release gate: GO", release_gate.render_release_gate(result))
+
+    def test_release_gate_cli_loads_runtime_secrets(self) -> None:
+        from types import SimpleNamespace
+        sentinel = object()
+        seen = {}
+        def fake_gate(**kwargs):
+            seen.update(kwargs)
+            return {"ok": True, "checks": [], "blocking_failures": [], "note": ""}
+        with patch("fleet_hub.cli.load_secrets", return_value=sentinel), patch("fleet_hub.cli.evaluate_release_gate", side_effect=fake_gate):
+            rc = cli.cmd_release_gate(SimpleNamespace(json=False))
+        self.assertEqual(rc, 0)
+        self.assertIs(seen.get("secrets"), sentinel)
 
     def test_gate_no_go_when_version_docs_sandbox_or_metrics_fail(self) -> None:
         with tempfile.TemporaryDirectory() as td:

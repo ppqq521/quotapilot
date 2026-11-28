@@ -196,7 +196,7 @@ def cmd_sandbox(args: argparse.Namespace) -> int:
 
 
 def cmd_release_gate(args: argparse.Namespace) -> int:
-    result = evaluate_release_gate()
+    result = evaluate_release_gate(secrets=load_secrets())
     if getattr(args, "json", False):
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
