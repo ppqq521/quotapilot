@@ -7,10 +7,12 @@ import re
 import shutil
 import subprocess
 from datetime import datetime
+import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
-from .config import WORKTREES_ROOT, wrap_cmd
+from .config import WORKTREES_ROOT, repo_allowlist, wrap_cmd
 from .db import FleetDB
 
 REGISTRY_ROW_RE = re.compile(
@@ -149,7 +151,8 @@ def _archive_inbox_and_update_status(ai_dir: Path, ai_hub: Path, project: str, t
         reg_file.write_text("\n".join(updated_lines) + "\n", encoding="utf-8")
 
 
-def approve_task(db: FleetDB, ai_hub: Path, task_id: str, *, actor: str = "human") -> tuple[bool, str]:
+def approve_task(db: FleetDB, ai_hub: Path, task_id: str, *, actor: str = "human",
+                 allowed_roots: Any = None) -> tuple[bool, str]:
     """Merge an AWAITING_APPROVAL task at its verified SHA into main.
 
     The merge target is the exact approved commit, never a mutable branch name.
@@ -196,6 +199,15 @@ def approve_task(db: FleetDB, ai_hub: Path, task_id: str, *, actor: str = "human
     cur_branch = _run_git(repo_path, ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
     if cur_branch != "main":
         return False, f"主仓库当前位于分支 `{cur_branch}` 而非 `main`，请切回 `main` 后再批"
+
+    try:
+        record = json.loads(db.get_meta(f"approval_verify:{task_id}", "") or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        record = {}
+    if not record or record.get("head_sha") != head_sha:
+        return False, "缺少与已验证 SHA 绑定的验证记录，拒绝合入"
+    if record.get("verify_output_sha256") != hashlib.sha256(str(task.get("verify_output") or "").encode()).hexdigest():
+        return False, "验证输出哈希不匹配，拒绝合入"
 
     db.add_event(task_id, "HUMAN_APPROVAL", f"{actor} approved {head_sha[:8]}")
     merge_proc = _run_git(

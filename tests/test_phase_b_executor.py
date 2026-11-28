@@ -298,7 +298,17 @@ class TestVerifier(unittest.TestCase):
     def test_check_scope(self):
         self.assertEqual(vf.check_scope(["fleet_hub/a.py"], ["fleet_hub/*"], False), [])
         self.assertTrue(vf.check_scope(["secret.py"], ["fleet_hub/*"], False))
+        self.assertTrue(vf.check_scope(["x.py"], [], False))  # no allowlist is fail-closed
         self.assertTrue(vf.check_scope(["x.py"], [], True))  # read-only task modified files
+
+    def test_manual_acceptance_requires_human_review(self):
+        with tempfile.TemporaryDirectory() as td:
+            result = vf.verify_worktree(
+                td, ["请人工检查 UI"], allowed_files=["x.py"],
+                changed_files_fn=lambda _p, _s: [],
+            )
+        self.assertFalse(result.passed)
+        self.assertIn("manual", result.reason.lower())
 
     def test_path_allowed_patterns_and_signature(self):
         self.assertTrue(vf.path_allowed("fleet_hub/a.py", ["fleet_hub/*"]))

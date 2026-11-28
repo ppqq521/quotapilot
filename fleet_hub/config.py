@@ -61,6 +61,17 @@ LOGS_DIR = Path(os.environ.get("FLEET_LOGS_DIR", str(HUB_ROOT / "logs"))).expand
 DB_PATH = STATE_DIR / "fleet.sqlite"
 SECRETS_ENV_PATH = _discover_secrets_path()
 DEV_EXTERNAL = _discover_cmd_wrapper()
+
+
+def repo_allowlist() -> tuple[Path, ...]:
+    """Trusted roots for repositories referenced by _REGISTRY.md."""
+    raw = os.environ.get("FLEET_REPO_ALLOWLIST", "").strip()
+    if raw:
+        return tuple(Path(p).expanduser() for p in raw.split(os.pathsep) if p.strip())
+    roots = [PROJECTS_ROOT, WORKSPACE_ROOT, HUB_ROOT]
+    if Path("/workspace").is_dir():
+        roots.append(Path("/workspace"))
+    return tuple(roots)
 PLAN_DEFAULTS: dict[str, dict[str, float]] = {
     "pro": {
         "subscription_monthly_usd": 19.99,

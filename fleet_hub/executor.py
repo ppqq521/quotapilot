@@ -20,6 +20,7 @@ Safety model (all enforced here, in code, not by convention):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -717,6 +718,11 @@ def _finalize(run: dict[str, Any], nid: str, agent_status: dict[str, Any], *, db
                 cost_summary=f"{tier.get('provider')}/{tier.get('model')} · tier {node['tier']} · RealCost run ${run['spent_real_usd']:.4f}",
                 title=f"[{nid}] {a.get('title')}", project=run["project"],
             )
+            db.set_meta(f"approval_verify:{task_id}", json.dumps({
+                "head_sha": head,
+                "verify_output_sha256": hashlib.sha256(result.log_text().encode()).hexdigest(),
+                "signature": result.signature,
+            }, ensure_ascii=False))
         else:
             node["head_sha"] = _git_out(wt, ["rev-parse", "HEAD"]) if wt else ""
             # Read-only deliverable: nothing to merge, so no approval card.
@@ -752,7 +758,8 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
             allowed_mcp=_csv(getattr(secrets, "sandbox_allowed_mcp", "")),
             allowed_plugins=_csv(getattr(secrets, "sandbox_allowed_plugins", "")),
         )
-    if not _claim_run(db, run_id, owner):
+    claim_ttl = max(60.0, float(getattr(secrets, "verify_timeout_sec", 600)) * max(1, len(run.get("nodes") or {})) + 120.0)
+    if not _claim_run(db, run_id, owner, ttl_sec=claim_ttl):
         return run
     try:
         with _LOCK:

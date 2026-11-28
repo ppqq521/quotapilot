@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.client
+import hashlib
 import json
 import os
 import re
@@ -1550,9 +1551,16 @@ class TestFleetHub(unittest.TestCase):
                 self.task = task
                 self.events: list[tuple[Any, ...]] = []
                 self.updated: dict[str, Any] = {}
+                self.meta: dict[str, str] = {}
 
             def get_task(self, task_id: str) -> dict[str, Any]:
                 return self.task
+
+            def get_meta(self, key: str, default: str = "") -> str:
+                return self.meta.get(key, default)
+
+            def set_meta(self, key: str, value: str) -> None:
+                self.meta[key] = value
 
             def add_event(self, *args: Any) -> None:
                 self.events.append(args)
@@ -1585,7 +1593,12 @@ class TestFleetHub(unittest.TestCase):
                 "project": "demo",
             }
             db = FakeDB(dict(base_task))
-            ok, msg = approve_task(db, Path(td), "task-1", actor="unit")
+            db.set_meta("approval_verify:task-1", json.dumps({
+                "head_sha": sha,
+                "verify_output_sha256": hashlib.sha256(b"").hexdigest(),
+                "signature": "",
+            }))
+            ok, msg = approve_task(db, Path(td), "task-1", actor="unit", allowed_roots=[Path(td)])
             self.assertTrue(ok, msg)
             self.assertEqual(db.updated.get("status"), "MERGED")
             self.assertTrue(any("HUMAN_APPROVAL" in str(e) for e in db.events))
@@ -1594,12 +1607,12 @@ class TestFleetHub(unittest.TestCase):
             self.assertNotIn("[skip ci]", message)
 
             revised = FakeDB({**base_task, "status": "REVISE_REQUESTED"})
-            ok, msg = approve_task(revised, Path(td), "task-2")
+            ok, msg = approve_task(revised, Path(td), "task-2", allowed_roots=[Path(td)])
             self.assertFalse(ok)
             self.assertIn("重新审批", msg)
 
             missing_sha = FakeDB({**base_task, "head_sha": ""})
-            ok, msg = approve_task(missing_sha, Path(td), "task-3")
+            ok, msg = approve_task(missing_sha, Path(td), "task-3", allowed_roots=[Path(td)])
             self.assertFalse(ok)
             self.assertIn("SHA", msg)
 

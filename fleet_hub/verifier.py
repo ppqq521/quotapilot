@@ -206,7 +206,9 @@ def check_scope(changed: Iterable[str], allowed: Iterable[str], read_only: bool)
     for path in changed:
         if read_only:
             out.append(f"read-only task modified {path}")
-        elif allowed and not path_allowed(path, allowed):
+        elif not allowed:
+            out.append(f"{path} has no allowed_files declaration")
+        elif not path_allowed(path, allowed):
             out.append(f"{path} is outside allowed_files")
     return out
 
@@ -256,6 +258,15 @@ def verify_worktree(
             argvs.append(argv)
         elif str(item).strip():
             manual.append(str(item).strip())
+    if manual and not read_only:
+        changed_manual = (changed_files_fn or git_changed_files)(wt, base_sha)
+        return VerifyResult(
+            False,
+            "manual acceptance requires human review",
+            manual_checks=manual,
+            scope_violations=check_scope(changed_manual, allowed_files, read_only),
+            changed_files=changed_manual,
+        )
     if not argvs and not read_only:
         argvs = detect_default_commands(wt)
 

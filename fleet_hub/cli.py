@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -140,6 +141,12 @@ def cmd_register_delivery(args: argparse.Namespace) -> int:
         cost_summary=args.cost,
         title=args.title,
         project=args.project,
+    )
+    db.set_meta(
+        f"approval_verify:{args.task_id}",
+        json.dumps({"head_sha": args.head_sha,
+                    "verify_output_sha256": hashlib.sha256(verify_out.encode()).hexdigest(),
+                    "signature": "cli-register"}),
     )
     print(json.dumps({"ok": True, "task_id": task["task_id"], "status": task["status"]}, ensure_ascii=False))
     return 0

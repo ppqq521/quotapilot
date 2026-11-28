@@ -105,7 +105,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/RELEASE-PLAN.md`](docs/RELEA
 
 ## 🤝 Contributing & license
 
-Issues and PRs welcome; please run `python3 -m unittest discover -s tests -v` (**152 tests** before the v1.0 candidate; record the exact candidate SHA in the release log) before submitting. Rules in [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
+Issues and PRs welcome; please run `python3 -m unittest discover -s tests -v` (**153 tests** before the v1.0 candidate; record the exact candidate SHA in the release log) before submitting. Rules in [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
 
 Inspired by and derived from **Google AI Ultra Maximizer** (<https://github.com/IMYin/google-ultra-maximizer>, MIT). Original copyright retained in [`LICENSE`](LICENSE); acknowledgements in [`CREDITS.md`](CREDITS.md). **MIT License** © QuotaPilot Contributors.
 
