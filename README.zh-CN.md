@@ -1,104 +1,113 @@
-# QuotaPilot
+<div align="center">
+  <img src="docs/assets/hero-quotapilot.svg" alt="QuotaPilot" width="100%">
+  <h3>面向 Google AI Pro / Ultra 的多 Agent 编排 · 配额/成本感知路由 · 实时额度驾驶舱</h3>
+  <p>
+    <a href="https://github.com/ppqq521/google-pro-maximizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/google-pro-maximizer/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="https://github.com/ppqq521/google-pro-maximizer/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/ppqq521/google-pro-maximizer?style=flat-square"></a>
+    <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white">
+    <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/ppqq521/google-pro-maximizer?style=flat-square"></a>
+  </p>
+  <p><b>简体中文</b> · <a href="README.md">English</a></p>
+</div>
 
-**QuotaPilot** —— 面向 Google AI Pro / Ultra 订阅的计划感知控制面与实时额度驾驶舱。
+> **一句话**：把 7 个互不相通的额度池变成一块实时仪表盘，按「能力 × 真实成本」把任务编排成计划 —— **默认 dry-run，合并权永远留给人**。
 
-保留原项目的本地额度探针、SQLite 状态、Burn Advisor、Paseo / OpenMausBot 集成、Git Worktree 审批流和本地驾驶舱；把 Ultra 专属的套餐假设改成可配置的 **Pro Profile**。
+---
 
-## Pro 版核心变化
+## 🎬 演示
 
-- 默认 `FLEET_PLAN=pro`，界面显示 QuotaPilot。
-- 内置官方套餐基线：Pro `1,000 Flow / 200 CU / $10 Cloud / 5 TB`，Ultra 5x `10,000 / 1,000 / $40 / 20 TB`，Ultra 20x `25,000 / 2,000 / $100 / 30 TB`。
-- 仍支持自动校准：把 Flow / Colab 基线设为 `0` 时，记录本月最高实时余额并标注“自动校准”。
-- ROI 使用你配置的实际月费，不再硬编码 Ultra 的 `$249.99`。
-- 支持覆盖主力编码模型和轻量任务模型。
-- Pro 模式只显示 `$10` 赠金预设，不显示 Ultra 专属预设。
-- 配置目录优先使用 `~/.config/pro-maximizer/`，同时兼容原 Ultra / QuotaPilot 配置。
-- 修复 wheel 打包后 `ultra` 入口无法找到 `bin/fleet` 的问题。
-- 新增 `pro` 命令，同时保留 `ultra`、`fleet` 别名。
-- 通知 URL 不再回显到 HTML。
+<img src="docs/assets/cockpit-demo-zh.gif" alt="QuotaPilot 驾驶舱演示" width="860">
 
-## 安装
+> 界面录屏来自早期版本，当前显示名已改为 **QuotaPilot**（技术标识如 `fleet_hub` / `FLEET_*` 保持不变）。
 
-```bash
-git clone <your-pro-repo-url> google-pro-maximizer
-cd google-pro-maximizer
-./scripts/bootstrap.sh --minimal --start-service
-```
+## 😩 为什么需要它
 
-或者：
+- **池子根本不互通**：Antigravity 周池、Claude 5h 滚动池、Flow 积分、Colab CU、Drive、AI Studio、GCP 赠金——重置节奏和计量单位全不一样。
+- **凭直觉一定吃亏**：常在 A 池 100% 空闲时误烧 B 池，或把任务丢给「能力强但贵」的模型却毫无感知。
+- **算力是有价的**：缓存命中、上下文悬崖、非高峰折扣，能让同一个任务的真实成本差好几倍。
 
-```bash
-python3 -m pip install .
-pro daemon
-```
+## ✨ 核心特性
 
-Windows 可前台运行 `python bin/fleet daemon` 或 `python -m fleet_hub.cli daemon`；`launchd` / `systemd` 后台服务安装仍仅支持 macOS / Linux。
+- **7 池实时遥测** —— 直读本机 Language Server，余额 / 重置倒计时 / 近 7 天 API 等价成本一屏看全。
+- **零 token 路由判决** —— 纯计算告诉你「现在该用哪个池 / 哪个模型」，不花一分算力。
+- **建议式编排（Phase A）** —— `pro plan` 把目标拆成 DAG + 分工 + 成本预估，恒定 `executed=false`，只出计划。
+- **半自动执行（Phase B）** —— `pro dispatch` 派发给 Paseo，**默认 dry-run**，独立校验 + 黄区审批 + kill switch。
+- **深度调研** —— 基于 `gpt-researcher` + 自有 provider / 本地模型，不碰 Google Gemini/Antigravity/Flow 算力池。
+- **隐私遮罩** —— `?privacy=1` 一键脱敏邮箱与家目录，放心截图演示。
 
-打开：<http://127.0.0.1:7788>
-
-## 配置
-
-```bash
-cp .env.example ~/.config/pro-maximizer/secrets.env
-chmod 600 ~/.config/pro-maximizer/secrets.env
-```
-
-推荐配置：
-
-```dotenv
-FLEET_PLAN=pro
-# 官方 Pro 基线；可按地区实际价格覆盖
-FLEET_SUBSCRIPTION_MONTHLY_USD=19.99
-
-# 官方 Pro 月度额度；设为 0 可切换为自动校准
-FLOW_MONTHLY_CREDITS=1000
-COLAB_MONTHLY_CU=200
-PAID_API_MONTHLY_USD=10
-FLEET_AUTO_CALIBRATE=1
-
-# 可选：覆盖自动路由结果
-# FLEET_CODING_MODEL=antigravity/gemini-4-neon
-# FLEET_ROUTING_TRIAGE_MODEL=antigravity/gemini-4-hydrogen
-```
-
-也可以在驾驶舱的 `⚙️ Settings` 中修改。
-
-## 官方套餐差异（2026-11）
-
-| 项目 | Google AI Pro | Ultra 5x | Ultra 20x |
-|---|---:|---:|---:|
-| 月费（美国） | $19.99 | $99.99 | $199.99 |
-| Gemini / Antigravity | 4x 基础档；5h + 周限额 | 5x Pro | 20x Pro |
-| Flow 月度积分 | 1,000 | 10,000 | 25,000 |
-| Colab Compute Units | 200 | 1,000 | 2,000 |
-| Google Cloud 月度赠金 | $10 | $40 | $100 |
-| Drive / Gmail / Photos 存储 | 5 TB | 20 TB | 30 TB |
-| Project Genie | 无 | 有 | 有 |
-| YouTube | Premium Lite 个人版 | Premium Family | Premium Family |
-
-付费 Pro 在 Antigravity 中同样可使用 Gemini 4 Neon/Carbon/Argon/Hydrogen、Orchestrator、Claude Sonnet/Opus 5.5；区别主要是额度、优先级和 Ultra 专属权益。
-
-来源：[Google AI 官方套餐对照](https://one.google.com/intl/en_us/about/google-ai-plans/)、[Antigravity Plans](https://antigravity.google/docs/plans/)、[Antigravity Models](https://antigravity.google/docs/models/)、[Flow Credits](https://support.google.com/flow/answer/16526234?hl=en)。
-
-## 重要边界
-
-- Antigravity 额度来自本机 Language Server 实际返回；Pro 账号没有的模型或窗口不会凭空创造。
-- Flow / Colab 默认使用官方套餐基线；设为 `0` 时才使用自动校准。
-- Project Genie 为 Ultra 专属，Pro 卡片只显示 Google Flow。
-- Flow、Colab、GCP 仍依赖各自的 CLI / 登录会话。
-- AI Studio 卡片目前只是太平洋午夜重置时钟，不是真实每日用量。
-- GCP 赠金是手动同步的账单快照，不是持续实时余额。
-- 本地 HTTP 服务只应绑定 `127.0.0.1`，不要直接暴露公网。
-
-## 测试
+## ⚡ 30 秒上手
 
 ```bash
-python3 -m unittest discover -s tests -v
-bash -n scripts/bootstrap.sh
+git clone https://github.com/ppqq521/google-pro-maximizer.git
+cd google-pro-maximizer && python3 -m pip install .
+pro daemon      # 打开 http://127.0.0.1:7788
 ```
 
-## 致谢 / Acknowledgements
+> 需要 **Python ≥ 3.11**；macOS/Linux 可装后台服务（`pro service install`），Windows 前台运行 `python bin/fleet daemon`。首次：`cp .env.example ~/.config/pro-maximizer/secrets.env && chmod 600 ~/.config/pro-maximizer/secrets.env`。
 
-QuotaPilot 受开源项目 **Google AI Ultra Maximizer**（<https://github.com/IMYin/google-ultra-maximizer>，MIT 协议，原作者及贡献者）的架构与思路启发并衍生，特此致谢。原始版权声明按 MIT 要求保留在 [LICENSE](LICENSE) 中。
+## 🧭 它怎么工作
 
-MIT License。
+```
+目标 → intake → DAG(taskgraph) → agent_registry(能力×额度×真实成本)
+     → router 打分 → Paseo 并行执行 → verifier 独立校验
+     → 黄区人工审批合并 → 价值台账
+```
+
+两条支柱：**Paseo (:6767)** 负责编码 / Diff / 审批，**QuotaPilot (:7788)** 负责跨池遥测与治理；OpenMausBot (:8799) 为可选扩展。细节见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) 与 [`AGENTS.md`](AGENTS.md)。
+
+## ⚙️ 配置 & 命令
+
+<details>
+<summary><b>常用配置</b>（完整见 <a href=".env.example">.env.example</a> / <a href="docs/PRO-PROFILE.md">docs/PRO-PROFILE.md</a>）</summary>
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `FLEET_PLAN` | `pro` | `pro` / `ultra5` / `ultra20` |
+| `FLEET_SUBSCRIPTION_MONTHLY_USD` | `19.99` | 用于 ROI 的实际月费 |
+| `FLOW_MONTHLY_CREDITS` / `COLAB_MONTHLY_CU` | `1000` / `200` | 月度基线，设 `0` 为自动校准 |
+| `PAID_API_MONTHLY_USD` | `10` | Paid API / GCP 赠金基线 |
+| `FLEET_PORT` | `7788` | 驾驶舱端口（仅 loopback） |
+| `PASEO_URL` | `http://127.0.0.1:6767` | Paseo 地址 |
+| `FLEET_PRIVACY_MODE` | `0` | `1` 时脱敏邮箱与路径 |
+
+</details>
+
+<details>
+<summary><b>CLI 速查</b>（`pro`，别名 `fleet` / `ultra`）</summary>
+
+| 命令 | 用途 |
+|---|---|
+| `pro status [--json]` | 7 池 / Burn Advisor / 轮子 / 任务 |
+| `pro plan "<目标>"` | 建议式编排（只出计划，不执行） |
+| `pro dispatch [--run]` | 派发到 Paseo（默认 dry-run；支持 `--kill`） |
+| `pro research "<主题>"` | 深度调研（自有 provider / 本地模型） |
+| `pro refresh-telemetry` / `pro sync-gcp-credits` | 刷新探针 / 无头读 GCP 赠金 |
+| `pro paseo-pair` / `pro daemon` / `pro service` | 配对 Paseo / 起服务 / 后台服务管理 |
+
+</details>
+
+## 🔒 安全与隐私
+
+- **仅 loopback**：驾驶舱绑定 `127.0.0.1`，绝不直接暴露公网；远端访问走 Paseo Relay（E2E/TLS/配对）。
+- **CSRF + Origin**：所有改状态的 `POST` 强制 CSRF token 与同源校验。
+- **密钥外置**：凭证只在 `~/.config/pro-maximizer/secrets.env`（`0600`），不入库、不回显 HTML。
+- **默认保守**：自动化默认关闭 / sandbox / dry-run；**合并 `main` 永远人工**；kill switch 一键熔断。
+
+## 🗺️ Roadmap
+
+- **Phase A 建议式路由** ✅ 已合并 `main` · `pro plan` / `/api/plan`
+- **Phase B 半自动执行** ✅ 已合并 `main` · `pro dispatch` + verifier + 黄区审批
+- **Phase C 全自动 + 学习 + 多机** ✅ 已合并 `main` · `pro value` / `pro schedule`
+- **Phase D 生产化/上线就绪** 🌿 下一阶段 · 真跑灰度 / 沙箱 / 可观测 / 多机 / v1.0
+
+详见 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
+
+## 🤝 贡献 & 许可
+
+欢迎 Issue / PR；提交前请跑 `python3 -m unittest discover -s tests -v`（当前 **110 项**）。规则见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
+
+本项目受 **Google AI Ultra Maximizer**（<https://github.com/IMYin/google-ultra-maximizer>，MIT）启发并衍生，原始版权按 MIT 保留在 [`LICENSE`](LICENSE)，致谢见 [`CREDITS.md`](CREDITS.md)。**MIT License** © QuotaPilot Contributors。
+
+## ⭐ Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=ppqq521/google-pro-maximizer&type=Date)](https://star-history.com/#ppqq521/google-pro-maximizer&Date)

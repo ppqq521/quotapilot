@@ -9,7 +9,7 @@
 - **Part A 品牌化已完成**：显示名 `QuotaPilot`；技术标识保持不变（`fleet_hub` 包、`FLEET_*` 环境变量、`pro`/`fleet` CLI、`~/.config/pro-maximizer`、`FleetDB`）。
 - **Phase 0 深度调研已完成**：`fleet_hub/deep_research/`（gpt-researcher，懒加载）+ `pro research "<query>"` + `POST /api/research` + `research_reports` 表。
 - **Phase A（建议式路由）已在分支 `phase-a-router` 完成**：`pro plan "<goal>" [--json]` · `POST/GET /api/plan` · 驾驶舱「自动编排预览」；只出计划，不执行（`executed=false`）。
-- 单测：**94 项全绿**（`python -m unittest discover -s tests -v`；含 `tests/test_phase_a_router.py`）。
+- 单测：**110 项全绿**（`python -m unittest discover -s tests -v`；含 `tests/test_phase_a_router.py`）。
 
 ## 运行 / 测试
 ```bash
@@ -38,3 +38,4 @@ pro research "主题" --json                          # 深度调研（用你自
 - **Phase A**（建议式路由，不执行）：`intake → taskgraph(DAG) → agent_registry(Paseo profiles/models) → router(能力×额度×真实成本)` + 驾驶舱「自动编排预览」。
 - **Phase B**：`executor`→Paseo（默认 dry-run）+ `verifier` + 黄区审批 + 成本上限/一键 kill。
 - **Phase C**：`scheduler`（配额/非高峰）+ 在线学习校准 + `value_ledger` ROI + 多机舰队。
+- **Phase D**（生产化/上线就绪）：真跑 rollout + 沙箱隔离 + `/metrics` 可观测 + 学习闭环实跑 + 多机 + v1.0 发布。

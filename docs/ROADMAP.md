@@ -40,6 +40,17 @@
 - 多机：Paseo `host` 多 daemon + Magpie 代理。
 - 验收：月度过期浪费下降、ROI 可视化、无越界。
 
+## Phase D — 生产化 / 上线就绪（承接 Phase C）
+> 状态：未开始（下一阶段）。目标：从"能跑"到"敢真用、可观测、可上线"。
+交付：
+1) **真跑 rollout**：`assisted/auto` 按项目灰度；黄区审批 UI 完整闭环（计划→派发→校验→审批→合并）。
+2) **执行沙箱**：高自治任务落 Docker/E2B/microVM；网络显式域名白名单、阻 `169.254.0.0/16`、MCP/插件签名白名单；执行前剔除冲突 `*_API_KEY`。
+3) **可观测/通知**：`/metrics`(Prometheus)、事件化告警（PLAN/ROUTE/VERIFY/ROI）、Apprise 推送。
+4) **学习闭环实跑**：LinUCB 在线校准 + 成本模型回归（累积 routing_feedback 数据）。
+5) **多机舰队**：Paseo 多 host 实际编排 + `FLEET_PROXY`(Magpie) 代理。
+6) **UI/发布**：自动编排+派发+台账+调度可视化整合；发布 v1.0；CI 扩展（Windows、lint、coverage）。
+验收：真实项目跑通"计划→派发→校验→审批→合并"；沙箱隔离生效（越界文件/网络被拦）；月度 ROI 报告可见；0 次越权合并/超预算。
+
 ## 数据模型（db.py 幂等新增）
 `projects_goal, task_graph, assignments, routing_feedback, quota_snapshots, value_ledger`（`research_reports` 已有）。
 

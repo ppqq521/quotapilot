@@ -1,89 +1,113 @@
-# QuotaPilot
+<div align="center">
+  <img src="docs/assets/hero-quotapilot.svg" alt="QuotaPilot" width="100%">
+  <h3>Multi-agent orchestration · quota/cost-aware routing · live quota cockpit for Google AI Pro / Ultra</h3>
+  <p>
+    <a href="https://github.com/ppqq521/google-pro-maximizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/google-pro-maximizer/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="https://github.com/ppqq521/google-pro-maximizer/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/ppqq521/google-pro-maximizer?style=flat-square"></a>
+    <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white">
+    <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/ppqq521/google-pro-maximizer?style=flat-square"></a>
+  </p>
+  <p><a href="README.zh-CN.md">简体中文</a> · <b>English</b></p>
+</div>
 
-**QuotaPilot** — a plan-aware control plane and live quota telemetry cockpit for Google AI Pro / Ultra subscriptions.
+> **In one line:** turn 7 disjoint quota pools into one live dashboard, plan work by *capability × real cost* — **dry-run by default, and the merge key always stays with a human.**
 
-It keeps the original local quota probes, SQLite state, quota advisor, Paseo / OpenMausBot bridges, Git Worktree approval flow, and local cockpit, while replacing Ultra-specific assumptions with a configurable **Pro Profile**.
+---
 
-## Pro profile
+## 🎬 Demo
 
-- Defaults to `FLEET_PLAN=pro` and Pro branding.
-- Includes official baselines: Pro `1,000 Flow / 200 CU / $10 Cloud / 5 TB`, Ultra 5x `10,000 / 1,000 / $40 / 20 TB`, Ultra 20x `25,000 / 2,000 / $100 / 30 TB`.
-- Auto-calibration remains available by setting Flow / Colab baselines to `0`.
-- Computes ROI from your configured monthly price instead of hardcoded Ultra pricing.
-- Supports coding and triage model overrides.
-- Shows only the `$10` credit preset in Pro mode.
-- Prefers `~/.config/pro-maximizer/` while detecting legacy Ultra / QuotaPilot configs.
-- Fixes the wheel entrypoint so installed `pro` / `ultra` / `fleet` commands work.
-- Stops echoing notification URLs into rendered HTML.
+<img src="docs/assets/cockpit-demo-en.gif" alt="QuotaPilot cockpit demo" width="860">
 
-## Install
+> Recording is from an earlier build; the display name is now **QuotaPilot** (technical identifiers like `fleet_hub` / `FLEET_*` stay the same).
 
-```bash
-./scripts/bootstrap.sh --minimal --start-service
-# or
-python3 -m pip install .
-pro daemon
-```
+## 😩 Why it exists
 
-Open <http://127.0.0.1:7788>.
+- **The pools don't talk to each other**: Antigravity weekly, Claude 5h rolling, Flow credits, Colab CU, Drive, AI Studio, GCP credits — different reset cadences, different units.
+- **Intuition loses money**: you burn a nearly-empty pool while another sits 100% idle, or hand work to a "capable but expensive" model with zero visibility.
+- **Compute has a price**: cache hits, context cliffs, and off-peak discounts can make the same task cost several times more.
 
-On Windows, run `python bin/fleet daemon` or `python -m fleet_hub.cli daemon` in the foreground. The `launchd` / `systemd` service installers remain macOS/Linux-only.
+## ✨ Features
 
-## Configure
+- **7 pools, live** — read straight from the local Language Server: balance, reset countdown, and last-7-day API-equivalent cost in one screen.
+- **Zero-token routing verdict** — pure computation tells you which pool / model to use right now, at zero compute cost.
+- **Advisory orchestration (Phase A)** — `pro plan` turns a goal into a DAG + assignments + cost estimate, always `executed=false` (plan only).
+- **Semi-auto execution (Phase B)** — `pro dispatch` hands off to Paseo, **dry-run by default**, with an independent verifier, Yellow-Zone approval, and a kill switch.
+- **Deep research** — `gpt-researcher` with your own provider / local model; never touches the Google Gemini/Antigravity/Flow compute pools.
+- **Privacy mask** — `?privacy=1` redacts emails and `$HOME` paths for safe screenshots.
 
-```bash
-cp .env.example ~/.config/pro-maximizer/secrets.env
-chmod 600 ~/.config/pro-maximizer/secrets.env
-```
-
-```dotenv
-FLEET_PLAN=pro
-FLEET_SUBSCRIPTION_MONTHLY_USD=19.99
-# Official Pro baselines; set Flow/Colab to 0 for auto-calibration
-FLOW_MONTHLY_CREDITS=1000
-COLAB_MONTHLY_CU=200
-PAID_API_MONTHLY_USD=10
-FLEET_AUTO_CALIBRATE=1
-# FLEET_CODING_MODEL=antigravity/gemini-4-neon
-# FLEET_ROUTING_TRIAGE_MODEL=antigravity/gemini-4-hydrogen
-```
-
-## Official plan differences (November 2026)
-
-| Item | Google AI Pro | Ultra 5x | Ultra 20x |
-|---|---:|---:|---:|
-| US monthly price | $19.99 | $99.99 | $199.99 |
-| Gemini / Antigravity | 4x base; 5h + weekly limits | 5x Pro | 20x Pro |
-| Flow monthly credits | 1,000 | 10,000 | 25,000 |
-| Colab Compute Units | 200 | 1,000 | 2,000 |
-| Google Cloud monthly credits | $10 | $40 | $100 |
-| Drive / Gmail / Photos storage | 5 TB | 20 TB | 30 TB |
-| Project Genie | No | Yes | Yes |
-| YouTube | Premium Lite individual | Premium Family | Premium Family |
-
-Paid Pro includes Gemini 4 Neon/Carbon/Argon/Hydrogen, Orchestrator, and Claude Sonnet/Opus 5.5 in Antigravity. The main differences are quota, priority, and Ultra-only benefits.
-
-Sources: [Google AI plans](https://one.google.com/intl/en_us/about/google-ai-plans/), [Antigravity Plans](https://antigravity.google/docs/plans/), [Antigravity Models](https://antigravity.google/docs/models/), [Flow Credits](https://support.google.com/flow/answer/16526234?hl=en).
-
-## Boundaries
-
-- Antigravity quotas come from the local Language Server response; unavailable models/windows are not invented.
-- Flow / Colab use official plan baselines by default; set them to `0` for auto-calibration.
-- Project Genie is Ultra-only, so the Pro card shows Google Flow without Genie branding.
-- Flow, Colab, and GCP still require their own CLI/login sessions.
-- The AI Studio card is a Pacific-midnight reset clock, not live daily usage.
-- GCP credits are a manually synced billing snapshot.
-- Keep the cockpit on loopback; do not expose it directly to the internet.
-
-## Test
+## ⚡ Quick start
 
 ```bash
-python3 -m unittest discover -s tests -v
-bash -n scripts/bootstrap.sh
+git clone https://github.com/ppqq521/google-pro-maximizer.git
+cd google-pro-maximizer && python3 -m pip install .
+pro daemon      # open http://127.0.0.1:7788
 ```
 
-## Acknowledgements / 致谢
+> Requires **Python ≥ 3.11**. macOS/Linux can install a background service (`pro service install`); Windows runs `python bin/fleet daemon` in the foreground. First run: `cp .env.example ~/.config/pro-maximizer/secrets.env && chmod 600 ~/.config/pro-maximizer/secrets.env`.
 
-QuotaPilot is inspired by and derived from the open-source project **Google AI Ultra Maximizer** (<https://github.com/IMYin/google-ultra-maximizer>, MIT License — by its authors and contributors). Sincere thanks to the original project for its architecture and ideas. The original copyright notice is retained in [LICENSE](LICENSE) as required by the MIT License.
+## 🧭 How it works
 
-MIT License.
+```
+goal → intake → DAG(taskgraph) → agent_registry(capability × quota × real cost)
+     → router scoring → Paseo parallel execution → verifier
+     → human Yellow-Zone approval/merge → value ledger
+```
+
+Two pillars: **Paseo (:6767)** for coding / diffs / approvals, **QuotaPilot (:7788)** for cross-pool telemetry & governance; OpenMausBot (:8799) is an optional add-on. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`AGENTS.md`](AGENTS.md).
+
+## ⚙️ Config & CLI
+
+<details>
+<summary><b>Common config</b> (full list in <a href=".env.example">.env.example</a> / <a href="docs/PRO-PROFILE.md">docs/PRO-PROFILE.md</a>)</summary>
+
+| Key | Default | Notes |
+|---|---|---|
+| `FLEET_PLAN` | `pro` | `pro` / `ultra5` / `ultra20` |
+| `FLEET_SUBSCRIPTION_MONTHLY_USD` | `19.99` | Real monthly price for ROI |
+| `FLOW_MONTHLY_CREDITS` / `COLAB_MONTHLY_CU` | `1000` / `200` | Baselines; `0` = auto-calibrate |
+| `PAID_API_MONTHLY_USD` | `10` | Paid API / GCP credit baseline |
+| `FLEET_PORT` | `7788` | Cockpit port (loopback only) |
+| `PASEO_URL` | `http://127.0.0.1:6767` | Paseo endpoint |
+| `FLEET_PRIVACY_MODE` | `0` | `1` masks emails & paths |
+
+</details>
+
+<details>
+<summary><b>CLI cheatsheet</b> (`pro`, aliases `fleet` / `ultra`)</summary>
+
+| Command | Purpose |
+|---|---|
+| `pro status [--json]` | Pools / Burn Advisor / wheels / tasks |
+| `pro plan "<goal>"` | Advisory plan (no execution) |
+| `pro dispatch [--run]` | Dispatch to Paseo (dry-run default; `--kill` supported) |
+| `pro research "<topic>"` | Deep research (own provider / local model) |
+| `pro refresh-telemetry` / `pro sync-gcp-credits` | Refresh probes / headless GCP credits |
+| `pro paseo-pair` / `pro daemon` / `pro service` | Pair Paseo / run daemon / manage service |
+
+</details>
+
+## 🔒 Security & privacy
+
+- **Loopback only**: the cockpit binds `127.0.0.1`; never expose it publicly — remote access goes through Paseo Relay (E2E/TLS/pairing).
+- **CSRF + Origin**: state-changing `POST` routes enforce a CSRF token and same-origin check.
+- **Secrets outside the repo**: credentials live only in `~/.config/pro-maximizer/secrets.env` (`0600`), never in the DB, never echoed into HTML.
+- **Conservative by default**: automation defaults to off / sandbox / dry-run; **merging to `main` is always human**; a kill switch stops everything instantly.
+
+## 🗺️ Roadmap
+
+- **Phase A advisory router** ✅ merged `main` · `pro plan` / `/api/plan`
+- **Phase B semi-auto executor** ✅ merged `main` · `pro dispatch` + verifier + Yellow-Zone approval
+- **Phase C full autonomy + learning + multi-host** ✅ merged `main` · `pro value` / `pro schedule`
+- **Phase D production hardening** 🌿 next · real-run rollout, sandboxing, observability, multi-host, v1.0
+
+See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## 🤝 Contributing & license
+
+Issues and PRs welcome; please run `python3 -m unittest discover -s tests -v` (**110 tests**) before submitting. Rules in [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
+
+Inspired by and derived from **Google AI Ultra Maximizer** (<https://github.com/IMYin/google-ultra-maximizer>, MIT). Original copyright retained in [`LICENSE`](LICENSE); acknowledgements in [`CREDITS.md`](CREDITS.md). **MIT License** © QuotaPilot Contributors.
+
+## ⭐ Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=ppqq521/google-pro-maximizer&type=Date)](https://star-history.com/#ppqq521/google-pro-maximizer&Date)
