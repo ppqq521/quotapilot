@@ -19,7 +19,12 @@ REGISTRY_ROW_RE = re.compile(
 
 
 def _run_git(repo: Path, args: list[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    cmd = wrap_cmd(["git", "-C", str(repo), *args])
+    cmd = wrap_cmd([
+        "git", "-C", str(repo),
+        "-c", "user.name=QuotaPilot",
+        "-c", "user.email=quotapilot@localhost",
+        *args,
+    ])
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
 
