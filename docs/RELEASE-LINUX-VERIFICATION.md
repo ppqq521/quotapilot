@@ -206,3 +206,14 @@ cwd=/data
 
 但继续调用 `create_agent` 时，HTTP 连接被远端直接关闭（`RemoteDisconnected`），容器仍存活且日志没有 Pi 错误。  
 这进一步确认阻塞位于 Paseo 的 `create_agent` 实现，不是 CLI、workspace 或模型配置。
+
+## 14. MCP create_agent 参数变体
+
+在 Paseo MCP endpoint 上尝试了三种 `create_agent` 参数组合：
+
+1. 无 `workspaceId`，provider `pi/magpie/group/workbuddy`
+2. 指定既有 workspace，provider `pi/magpie/group/workbuddy`
+3. 指定既有 workspace，provider `pi/magpie/workbuddy/hy4flash-free`
+
+三种均导致连接关闭或重置；后续 MCP 请求也因 daemon 不稳定而 reset。  
+结论：`create_agent` 工具在容器/Pi provider 场景下会让 daemon 断开，需 Paseo 侧修复或换版本。
