@@ -128,7 +128,7 @@ class TestFleetHub(unittest.TestCase):
             )
             md_path = render_approval_center(db, ai_hub, RuntimeSecrets())
             content = md_path.read_text(encoding="utf-8")
-            self.assertIn("- [ ] APPROVE <!-- task_id: demo-20261126-abcd1234 -->", content)
+            self.assertIn("pro approve demo-20261126-abcd1234", content)
 
             updated = content.replace(
                 "- [ ] REVISE: 在此填写修改意见 <!-- task_id: demo-20261126-abcd1234 -->",
@@ -141,6 +141,24 @@ class TestFleetHub(unittest.TestCase):
             assert task is not None
             self.assertEqual(task["status"], "REVISE_REQUESTED")
             self.assertEqual(task["revision_note"], "请补一条单测")
+
+    def test_markdown_approve_is_disabled_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            db = FleetDB(root / "test.sqlite")
+            ai_hub = root / "AI-Projects"
+            ai_hub.mkdir()
+            db.upsert_task({
+                "task_id": "demo-approve", "project": "demo", "project_repo_path": str(root / "repo"),
+                "title": "Demo", "source_file": "INBOX.md", "content_sha256": "sha-approve",
+                "raw_markdown": "body", "pool": "agy_core", "zone": "YELLOW",
+                "status": "AWAITING_APPROVAL", "worktree_path": "", "branch_name": "bot/x",
+                "head_sha": "deadbeef", "diff_stat": "", "verify_output": "", "cost_summary": "",
+            })
+            md = ai_hub / "_APPROVAL_CENTER.md"
+            md.write_text("- [x] APPROVE <!-- task_id: demo-approve -->\n", encoding="utf-8")
+            self.assertEqual(process_markdown_decisions(db, ai_hub), [])
+            self.assertEqual(db.get_task("demo-approve")["status"], "AWAITING_APPROVAL")
 
     def test_cockpit_health_and_csrf_protection(self) -> None:
         with tempfile.TemporaryDirectory(prefix="fleet-http-") as td:

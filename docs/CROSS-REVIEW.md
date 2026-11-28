@@ -7,7 +7,7 @@
 
 ## 结论
 
-- 全量测试：**150 项全绿**
+- 全量测试：**151 项全绿**
 - 覆盖率：**72%**（核心模块 ≥80% 目标已达成）
 - CI：`test` / `build` / `notify-smoke` 均成功
 - 发布门禁：Linux/WSL 环境 `pro release-gate --json` 返回 `ok=true`
@@ -17,7 +17,7 @@
 
 | # | 状态 | 问题 | 位置 |
 |---|---|---|---|
-| P0-1 | 待人工决策 | `_APPROVAL_CENTER.md` 中勾选 `APPROVE` 会直接触发 `approve_task`，没有可信人类身份校验；同步目录可写者可能自批自合 | `fleet_hub/approval_md.py:20-45`、`daemon.py:33-34/208` |
+| P0-1 | 已缓解（默认关闭） | `_APPROVAL_CENTER.md` 勾选默认不再触发 approve；改为驾驶舱/`pro approve`，仅 `FLEET_APPROVAL_MD_APPROVE=1` 显式开启兼容路径 | `fleet_hub/approval_md.py:20-45`、`daemon.py:33-34/208` |
 | P0-2 | 待人工决策 | `_REGISTRY.md` 的 `local_path` 直接决定合并目标仓库；共享目录被改写可把 merge 导向任意本地仓库 | `daemon.py:69/136-138`、`executor.py:493-495`、`worktree.py:170` |
 | P0-3 | 已修复 | `advance_run` 在 cockpit / scheduler / `--advance` 路径未传 `verify_runner` 时，verifier 退回宿主机 `_default_runner`，绕过强制沙箱 | `executor.py:724/675/858` |
 | P0-4 | 已修复 | 预算预留忽略 `closed=True` 且 `record_budget_actual` 不释放 reserved，历史运行会永久占满全局额度 | `executor.py:124-170` |
@@ -59,9 +59,9 @@
 3. `verifier.verify_worktree` 对空 worktree 路径 fail-closed。
 4. 增加 `CHANGELOG.md`，并纳入 release gate 必需文档。
 5. 发布文档状态统一：SMOKE / MAGPIE-E2E / AGENTS / ROLLBACK-DRILL。
-6. 测试数统一为 150；README 图片改为 PNG + 压缩 GIF。
+6. 测试数统一为 151；README 图片改为 PNG + 压缩 GIF。
 
 ## 需要人工决策
 
-- P0-1/P0-2/P1-8/P1-9 涉及审批信任模型、共享目录权限、环境隔离和任务范围策略，建议在 v1.0 GA 发布前明确设计取舍；不要仅靠文档声明代替。
+- P0-2/P1-8/P1-9 涉及共享目录权限、环境隔离和任务范围策略，建议在 v1.0 GA 发布前明确设计取舍；不要仅靠文档声明代替。
 - P1-1/P1-2/P1-3/P1-5/P1-6/P1-7 属真实运行/资金/合并安全边界，建议下一轮优先修复。

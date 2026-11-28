@@ -31,7 +31,7 @@ def scan_once(db: FleetDB, ai_hub: Path) -> dict[str, Any]:
     repo_map = resolve_repo_map(ai_hub)
 
     # 1. Process any checkboxes user ticked in _APPROVAL_CENTER.md
-    md_actions = process_markdown_decisions(db, ai_hub)
+    md_actions = process_markdown_decisions(db, ai_hub, allow_approve=secrets.approval_md_approve)
 
     # 2. Export any .md.gdoc pointer files if gdrive CLI is ready
     gdoc_events = sanitize_gdoc_pointers(ai_hub)

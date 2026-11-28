@@ -224,6 +224,7 @@ class RuntimeSecrets:
     sandbox_allowed_plugins: str = ""
     sandbox_worktree_host_root: str = ""
     sandbox_worktree_container_root: str = ""
+    approval_md_approve: bool = False
 
     @property
     def plan_label(self) -> str:
@@ -367,6 +368,7 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         sandbox_allowed_plugins=_get("FLEET_SANDBOX_ALLOWED_PLUGINS"),
         sandbox_worktree_host_root=_get("FLEET_SANDBOX_WORKTREE_HOST_ROOT"),
         sandbox_worktree_container_root=_get("FLEET_SANDBOX_WORKTREE_CONTAINER_ROOT"),
+        approval_md_approve=_bool("FLEET_APPROVAL_MD_APPROVE", False),
     )
 
 

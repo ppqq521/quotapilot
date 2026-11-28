@@ -105,7 +105,7 @@ pro daemon      # 打开 http://127.0.0.1:7788
 
 ## 🤝 贡献 & 许可
 
-欢迎 Issue / PR；提交前请跑 `python3 -m unittest discover -s tests -v`（v1.0 候选前为 **150 项**，候选 SHA 与实测结果记入发布日志）。规则见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
+欢迎 Issue / PR；提交前请跑 `python3 -m unittest discover -s tests -v`（v1.0 候选前为 **151 项**，候选 SHA 与实测结果记入发布日志）。规则见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
 
 本项目受 **Google AI Ultra Maximizer**（<https://github.com/IMYin/google-ultra-maximizer>，MIT）启发并衍生，原始版权按 MIT 保留在 [`LICENSE`](LICENSE)，致谢见 [`CREDITS.md`](CREDITS.md)。**MIT License** © QuotaPilot Contributors。
 

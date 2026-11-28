@@ -17,8 +17,13 @@ REVISE_CHECK_RE = re.compile(
 )
 
 
-def process_markdown_decisions(db: FleetDB, ai_hub: Path) -> list[str]:
-    """Parse user-checked boxes in AI-Projects/_APPROVAL_CENTER.md and act on them."""
+def process_markdown_decisions(db: FleetDB, ai_hub: Path, *, allow_approve: bool = False) -> list[str]:
+    """Parse user-checked boxes in AI-Projects/_APPROVAL_CENTER.md and act on them.
+
+    Approval-by-checkbox is disabled by default. Markdown is a display/read surface,
+    not an authorization channel; approve from the local cockpit or ``pro approve``.
+    ``allow_approve`` exists only for explicitly trusted, non-agent-writable deployments.
+    """
     md_path = ai_hub / "_APPROVAL_CENTER.md"
     if not md_path.exists():
         return []
@@ -26,12 +31,13 @@ def process_markdown_decisions(db: FleetDB, ai_hub: Path) -> list[str]:
     text = md_path.read_text(encoding="utf-8", errors="replace")
     actions: list[str] = []
 
-    for m in APPROVE_CHECK_RE.finditer(text):
-        task_id = m.group(1)
-        task = db.get_task(task_id)
-        if task and task["status"] == "AWAITING_APPROVAL":
-            ok, msg = approve_task(db, ai_hub, task_id, actor="approval-md")
-            actions.append(f"{task_id}: {'APPROVED' if ok else 'ERR'} - {msg}")
+    if allow_approve:
+        for m in APPROVE_CHECK_RE.finditer(text):
+            task_id = m.group(1)
+            task = db.get_task(task_id)
+            if task and task["status"] == "AWAITING_APPROVAL":
+                ok, msg = approve_task(db, ai_hub, task_id, actor="approval-md-explicit")
+                actions.append(f"{task_id}: {'APPROVED' if ok else 'ERR'} - {msg}")
 
     for m in REVISE_CHECK_RE.finditer(text):
         note, task_id = m.group(1).strip(), m.group(2)
@@ -90,7 +96,7 @@ def render_approval_center(db: FleetDB, ai_hub: Path, secrets: RuntimeSecrets) -
                     "```",
                     f"- **算力与成本账本**: `{t['cost_summary'] or '0-Token / 本地验证'}`",
                     "",
-                    f"- [ ] APPROVE <!-- task_id: {t['task_id']} -->",
+                    f"- 审批：在驾驶舱点击，或执行 `pro approve {t['task_id']}`（Markdown 勾选默认不触发合并）",
                     f"- [ ] REVISE: 在此填写修改意见 <!-- task_id: {t['task_id']} -->",
                     "",
                 ]
