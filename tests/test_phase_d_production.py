@@ -20,7 +20,7 @@ from fleet_hub.config import RuntimeSecrets
 from fleet_hub.db import FleetDB
 from fleet_hub.notifier import notify_event
 from fleet_hub.planner import build_plan, persist_plan
-from fleet_hub.sandbox import execute_sandbox, preview_sandbox
+from fleet_hub.sandbox import execute_sandbox, make_sandbox_runner, preview_sandbox
 from fleet_hub.taskgraph import TaskGraph, TaskNode
 
 
@@ -150,6 +150,29 @@ class TestSandbox(unittest.TestCase):
         self.assertEqual(child_env.get("PATH"), "/bin")
         self.assertEqual(captured["timeout"], 7.5)
 
+    def test_make_sandbox_runner_mounts_cwd_and_scrubs_env(self) -> None:
+        captured: dict[str, object] = {}
+
+        def runner(argv, child_env, timeout):
+            captured["argv"] = argv
+            captured["env"] = child_env
+            return CompletedProcess(argv, 0, "passed", "")
+
+        with tempfile.TemporaryDirectory() as td:
+            sandbox_runner = make_sandbox_runner("python:3.11", runner=runner)
+            code, output = sandbox_runner(["python", "-V"], td, {"OPENAI_API_KEY": "secret", "PATH": "/bin"}, 5)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "passed")
+        argv = captured["argv"]
+        assert isinstance(argv, tuple)
+        self.assertIn("-v", argv)
+        self.assertIn("-w", argv)
+        self.assertIn("/workspace", argv)
+        child_env = captured["env"]
+        assert isinstance(child_env, dict)
+        self.assertNotIn("OPENAI_API_KEY", child_env)
+
 
 class TestProduction(unittest.TestCase):
     def setUp(self):
@@ -159,6 +182,7 @@ class TestProduction(unittest.TestCase):
         self.db = FleetDB(self.path / "test.sqlite")
         self.secrets = RuntimeSecrets(
             router_enabled=True, autopilot_level="assisted", executor_dry_run=False,
+            sandbox_image="python:3.11",
             fleet_notify_urls="test://example.org",
         )
 

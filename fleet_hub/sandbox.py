@@ -52,6 +52,14 @@ def _domain(name: str) -> str:
     return name.lower().removesuffix(".")
 
 
+def _current_user() -> str:
+    uid = getattr(os, "getuid", None)
+    gid = getattr(os, "getgid", None)
+    if callable(uid) and callable(gid):
+        return f"{uid()}:{gid()}"
+    return "65534:65534"
+
+
 def _public_address(address: str) -> bool:
     try:
         ip = ipaddress.ip_address(address)
@@ -75,6 +83,9 @@ def preview_sandbox(
     allowed_plugins: Collection[str] = (),
     env: Mapping[str, str] | None = None,
     dry_run: bool = True,
+    workdir: str | None = None,
+    mounts: Sequence[tuple[str, str]] = (),
+    user: str = "65534:65534",
 ) -> SandboxPreview:
     """Evaluate exact host names against caller-supplied DNS answers.
 
@@ -105,9 +116,17 @@ def preview_sandbox(
 
     source_env = dict(os.environ if env is None else env)
     removed = sorted(source_env.keys() - scrub_env(source_env).keys())
+    if workdir and (not workdir.startswith("/") or "\0" in workdir):
+        raise ValueError("Invalid container workdir")
+    mount_args: list[str] = []
+    for pair in mounts:
+        if len(pair) != 2 or not all(isinstance(p, str) and p.startswith("/") and "\0" not in p for p in pair):
+            raise ValueError("Mounts must be absolute (host, container) pairs")
+        mount_args.extend(["-v", f"{pair[0]}:{pair[1]}"])
     argv = ("docker", "run", "--rm", "--pull=never", "--network=none", "--read-only",
             "--cap-drop=ALL", "--security-opt=no-new-privileges",
-            "--user=65534:65534", "--", image, *command)
+            f"--user={user}", *mount_args, *(["-w", workdir] if workdir else []),
+            "--", image, *command)
     return SandboxPreview(backend, argv, tuple(sorted(domains)), network_allowed,
                           tuple(violations), tuple(removed))
 
@@ -127,6 +146,9 @@ def execute_sandbox(
     dry_run: bool = True,
     runner: SandboxRunner | None = None,
     timeout: float = 120.0,
+    workdir: str | None = None,
+    mounts: Sequence[tuple[str, str]] = (),
+    user: str = "65534:65534",
 ) -> SandboxResult:
     """Validate policy, then optionally execute the container command.
 
@@ -146,6 +168,9 @@ def execute_sandbox(
         allowed_plugins=allowed_plugins,
         env=env,
         dry_run=True,
+        workdir=workdir,
+        mounts=mounts,
+        user=user,
     )
     violations = list(preview.violations)
     if not dry_run and preview.network_allowed:
@@ -200,3 +225,39 @@ def execute_sandbox(
         stderr=str(proc.stderr or ""),
         removed_env_keys=preview.removed_env_keys,
     )
+
+
+def make_sandbox_runner(
+    image: str,
+    *,
+    workdir: str = "/workspace",
+    allowed_domains: Collection[str] = (),
+    allowed_mcp: Collection[str] = (),
+    allowed_plugins: Collection[str] = (),
+    user: str | None = None,
+    runner: SandboxRunner | None = None,
+):
+    """Return a verifier-compatible runner that executes commands inside a container."""
+    container_user = user or _current_user()
+
+    def run(argv: Sequence[str], cwd: str | os.PathLike[str], env: Mapping[str, str], timeout: float) -> tuple[int, str]:
+        result = execute_sandbox(
+            image,
+            argv,
+            allowed_domains=allowed_domains,
+            allowed_mcp=allowed_mcp,
+            allowed_plugins=allowed_plugins,
+            env=env,
+            dry_run=False,
+            runner=runner,
+            timeout=float(timeout),
+            workdir=workdir,
+            mounts=[(str(cwd), workdir)],
+            user=container_user,
+        )
+        output = result.stdout + result.stderr
+        if result.violations:
+            output += "\n[sandbox] " + "; ".join(result.violations)
+        return (result.returncode if result.returncode is not None else 1), output
+
+    return run

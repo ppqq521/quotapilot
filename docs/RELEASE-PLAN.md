@@ -7,7 +7,7 @@
 ## 实施进度
 
 - W1 完成：`14f5bbb`（计划/审核）、`dae9d8e`（版本、CI、状态同步、W1 边界核查）
-- W2 进行中：已新增 `fleet_hub/sandbox.py::execute_sandbox()` 强制执行适配器与 4 项测试（121 项全绿）；**尚未接入 executor / verifier 真跑路径，GA 仍为 No-Go**
+- W2 进行中：已新增 `execute_sandbox()` / `make_sandbox_runner()`，执行器真跑增加 `FLEET_SANDBOX_IMAGE` 闸门并自动为 verifier 构造沙箱 runner；122 项全绿。**Agent 进程自身尚未进入容器，GA 仍为 No-Go**
 
 ---
 

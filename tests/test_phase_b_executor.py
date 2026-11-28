@@ -91,6 +91,7 @@ class TestExecutorDryRun(unittest.TestCase):
         joined = " ".join(blockers)
         self.assertIn("FLEET_ROUTER_ENABLED", joined)
         self.assertIn("EXECUTOR_DRY_RUN", joined)
+        self.assertIn("FLEET_SANDBOX_IMAGE", joined)
 
     def test_kill_switch_blocks_and_releases(self):
         with tempfile.TemporaryDirectory() as td:

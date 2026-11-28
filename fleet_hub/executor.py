@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .config import RuntimeSecrets, load_secrets, resolve_tool_bin, scrub_env, wrap_cmd
+from .sandbox import make_sandbox_runner
 from .notifier import notify_event
 from .router import FORBIDDEN_MODES, parse_cost_caps
 from .taskgraph import READ_ONLY_TYPES
@@ -59,6 +60,10 @@ SUBAGENT_RULES = (
     "do not print or exfiltrate credentials; run the acceptance commands before finishing."
 )
 _LOCK = threading.RLock()
+
+
+def _csv(value: Any) -> list[str]:
+    return [part.strip() for part in str(value or "").split(",") if part.strip()]
 
 
 class ExecutorError(RuntimeError):
@@ -317,10 +322,14 @@ def real_run_blockers(secrets: RuntimeSecrets, db: Any = None) -> list[str]:
     out: list[str] = []
     if not secrets.router_enabled:
         out.append("FLEET_ROUTER_ENABLED=0（需显式设为 1）")
-    if str(secrets.autopilot_level).lower() not in ("assisted", "auto"):
-        out.append(f"FLEET_AUTOPILOT_LEVEL={secrets.autopilot_level}（真跑需 assisted 或 auto）")
+    if str(secrets.autopilot_level).lower() == "auto":
+        out.append("FLEET_AUTOPILOT_LEVEL=auto（v1.0 GA 仅开放 assisted；auto 属 v1.1）")
+    elif str(secrets.autopilot_level).lower() not in ("assisted", "auto"):
+        out.append(f"FLEET_AUTOPILOT_LEVEL={secrets.autopilot_level}（真跑需 assisted）")
     if secrets.executor_dry_run:
         out.append("FLEET_EXECUTOR_DRY_RUN=1（默认干跑；真跑需显式设为 0）")
+    if getattr(secrets, "sandbox_required", True) and not getattr(secrets, "sandbox_image", ""):
+        out.append("FLEET_SANDBOX_IMAGE 未配置（真跑必须指定受控沙箱镜像）")
     if kill_engaged(db, secrets):
         out.append("kill 开关已开启（先 release）")
     return out
@@ -682,6 +691,8 @@ def dispatch(
         "caps": caps, "problems": problems, "cost_problems": cost_problems,
         "real_run_blockers": blockers, "warnings": warnings,
         "human_merge_required": True,
+        "sandbox_required": bool(getattr(secrets, "sandbox_required", True)),
+        "sandbox_image": getattr(secrets, "sandbox_image", ""),
     }
     if dry_run:
         result["message"] = (f"干跑：将向 Paseo 发出 {len(calls)} 次 create_agent（未创建任何 agent）；"
@@ -695,6 +706,13 @@ def dispatch(
     if db is None:
         result.update(ok=False, message="拒绝真跑：缺少 DB（需要登记运行与审批）")
         return result
+    if verify_runner is None and getattr(secrets, "sandbox_required", True):
+        verify_runner = make_sandbox_runner(
+            getattr(secrets, "sandbox_image", ""),
+            allowed_domains=_csv(getattr(secrets, "sandbox_allowed_domains", "")),
+            allowed_mcp=_csv(getattr(secrets, "sandbox_allowed_mcp", "")),
+            allowed_plugins=_csv(getattr(secrets, "sandbox_allowed_plugins", "")),
+        )
     nodes: dict[str, Any] = {}
     for a in assigns:
         nid = str(a.get("node_id"))

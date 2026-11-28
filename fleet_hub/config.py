@@ -215,6 +215,12 @@ class RuntimeSecrets:
     verify_timeout_sec: int = 600
     executor_keep_env: str = ""
     executor_max_agents: int = 8
+    # v1.0 GA: real runs require an explicit enforced sandbox image.
+    sandbox_required: bool = True
+    sandbox_image: str = ""
+    sandbox_allowed_domains: str = ""
+    sandbox_allowed_mcp: str = ""
+    sandbox_allowed_plugins: str = ""
 
     @property
     def plan_label(self) -> str:
@@ -350,6 +356,11 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         verify_timeout_sec=max(10, _int("FLEET_VERIFY_TIMEOUT_SEC", 600)),
         executor_keep_env=_get("FLEET_EXECUTOR_KEEP_ENV"),
         executor_max_agents=max(1, _int("FLEET_EXECUTOR_MAX_AGENTS", 8)),
+        sandbox_required=_bool("FLEET_SANDBOX_REQUIRED", True),
+        sandbox_image=_get("FLEET_SANDBOX_IMAGE"),
+        sandbox_allowed_domains=_get("FLEET_SANDBOX_ALLOWED_DOMAINS"),
+        sandbox_allowed_mcp=_get("FLEET_SANDBOX_ALLOWED_MCP"),
+        sandbox_allowed_plugins=_get("FLEET_SANDBOX_ALLOWED_PLUGINS"),
     )
 
 
