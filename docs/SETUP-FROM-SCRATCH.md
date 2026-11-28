@@ -15,7 +15,7 @@ This guide walks any new user from a fresh `git clone` to a fully running **Goog
 ## 2. Clone & Bootstrap
 
 ```bash
-git clone https://github.com/YOUR_ORG/google-pro-maximizer.git
+git clone https://github.com/ppqq521/google-pro-maximizer.git
 cd google-pro-maximizer
 ```
 

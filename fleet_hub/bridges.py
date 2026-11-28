@@ -25,7 +25,7 @@ _BRIDGE_TS = 0.0
 _BRIDGE_DATA: list[dict[str, Any]] | None = None
 BRIDGE_TTL_SEC = 120.0
 
-GITHUB_REPO = "YOUR_ORG/google-pro-maximizer"
+GITHUB_REPO = "ppqq521/google-pro-maximizer"
 GITHUB_REPO_URL = f"https://github.com/{GITHUB_REPO}"
 _STAR_LOCK = threading.Lock()
 _STAR_TS = 0.0
