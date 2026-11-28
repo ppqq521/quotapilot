@@ -4,6 +4,26 @@
 > 目标：把当前「本地可演示、功能骨架完整、默认安全」的 QuotaPilot，做成可对外发布的 **QuotaPilot v1.0 GA**。  
 > 原则：不为了上线关闭安全默认。自动化默认仍是 `suggest / dry-run / sandbox`，合并 `main` 的权限永远留给人。
 
+## 实施进度
+
+- W1 完成：`14f5bbb`（计划/审核）、`dae9d8e`（版本、CI、状态同步、W1 边界核查）
+- W2/W3 完成：`execute_sandbox()` / `make_sandbox_runner()` / `FLEET_SANDBOX_IMAGE` + `FLEET_SANDBOX_PASEO_HOST` 双闸门；verifier 沙箱 runner；固定 SHA 审批；跨进程领取；kill 全量对账；预算预留与实耗回写（提交 `86146d5` 至 `877fc25`）
+- W4 完成：`/metrics` 新指标已 loopback 实测；通知链路用 `json://` sink 端到端实测成功（见 `docs/RELEASE-SMOKE.md`）；`deploy/prometheus.yml` / `deploy/alerts.yml` 已添加；CI 增加 notify-smoke job；Prometheus 2.45.3 在 WSL 实际抓取 `quotapilot` target 为 UP 且查询到 `quotapilot_kill_switch`（见 `docs/RELEASE-LINUX-VERIFICATION.md`）。
+- W5 起步：CI 覆盖 `release/**`；coverage 门槛 70%（核心模块 80% 目标部分达成）；`build` job 构建 sdist/wheel、校验元数据并上传 artifact；本地已用 wheel 在临时 venv 干净安装验证（见 `docs/RELEASE-ARTIFACTS.md`）
+- W5 新增：`pro sandbox` 预检命令，检查 sandbox image、Docker、非本地 Paseo endpoint 与 JSON 可达性；当前本机实测正确返回 BLOCKED（缺 image/host/docker）
+- W5 覆盖率：core 模块全部达到 ≥80%（executor 82%、verifier 85%、worktree 86%、cockpit 80%、agent_registry 90%），全项目 72%；CI coverage 门槛 70%
+- W5 新增：`pro release-gate` 本地发布门禁，检查版本、发布文档、沙箱预检、wheel 工件、loopback metrics 与 git clean；当前正确返回 NO-GO（沙箱未配置）
+- W5 新增：`docs/RELEASE-RUNBOOK.md` 与 `deploy/sandbox-image.Dockerfile`，覆盖容器化 Paseo、沙箱镜像、通知、Prometheus、干净安装、Alpha 灰度、kill/rollback 演练
+- 审计：`docs/RELEASE-AUDIT.md` 汇总本地证据与外部阻塞；当前本地 release gate 只差 `sandbox_preflight`
+- Linux 验证：WSL Ubuntu 24.04 上 Docker 29.1.3、`quotapilot-sandbox:1.0` 与官方 Paseo 0.18.1 容器已跑通；`pro sandbox --json` 全绿；容器内 QuotaPilot E2E 已完成（run `run-2611282118-8a94`）；Linux release gate 达到 **GO**；见 `docs/RELEASE-LINUX-VERIFICATION.md` 与 `docs/RELEASE-CONTAINER-E2E.md`
+- Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free`、`pi/magpie/workbuddy/hy4flash-free`、`pi/magpie/raccoon/sn-deepseek-v4-1-flash-1017` 均已实测；见 `docs/RELEASE-SMOKE.md` / `docs/RELEASE-CONTAINER-E2E.md`
+- Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free` 在 Mac 与 Windows Paseo 均完成冒烟，CostUsd 0；见 `docs/RELEASE-SMOKE.md`
+- Magpie 端到端：`pro plan` → `dispatch --run` → Pi Agent → verifier → 人工按固定 SHA 合并全链路跑通；已连续完成 3 个临时项目（run `run-2611281623-86ed` / `run-2611281644-05b4` / `run-2611281645-a72f`，CostUsd 0）；见 `docs/RELEASE-MAGPIE-E2E.md`
+- kill switch 真实演练：`run-2611281830-82b5` 真跑后 kill 成功、阻断新派发、release 后恢复；见 `docs/RELEASE-KILL-DRILL.md`
+- 回滚演练：dry-run 恢复可阻断真跑；SQLite `.backup` 恢复通过；版本降级重装已通过（2.3.0 ↔ 2.4.0）；见 `docs/RELEASE-ROLLBACK-DRILL.md`
+
+---
+
 ## 修订要点（相对初版）
 
 | 项 | 修订 |

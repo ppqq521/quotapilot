@@ -144,13 +144,23 @@ def _archive_inbox_and_update_status(ai_dir: Path, ai_hub: Path, project: str, t
         reg_file.write_text("\n".join(updated_lines) + "\n", encoding="utf-8")
 
 
-def approve_task(db: FleetDB, ai_hub: Path, task_id: str) -> tuple[bool, str]:
-    """Safely merge an AWAITING_APPROVAL worktree branch into main and clean up."""
+def approve_task(db: FleetDB, ai_hub: Path, task_id: str, *, actor: str = "human") -> tuple[bool, str]:
+    """Merge an AWAITING_APPROVAL task at its verified SHA into main.
+
+    The merge target is the exact approved commit, never a mutable branch name.
+    ``REVISE_REQUESTED`` is not mergeable: a revision requires a fresh approval.
+    ``actor`` records the approval surface (CLI / cockpit / approval file); it
+    does not grant Agents access to this path.
+    """
     task = db.get_task(task_id)
     if not task:
         return False, f"未找到任务 {task_id}"
-    if task["status"] not in ("AWAITING_APPROVAL", "APPROVED", "REVISE_REQUESTED"):
-        return False, f"任务当前状态为 {task['status']}，不可执行合入"
+    if task["status"] != "AWAITING_APPROVAL":
+        return False, f"任务当前状态为 {task['status']}，不是待审批状态；退回修改后需重新审批"
+
+    head_sha = str(task.get("head_sha") or "").strip()
+    if not head_sha:
+        return False, "缺少已验证提交 SHA，拒绝合入"
 
     repo_path = Path(task["project_repo_path"])
     wt_path = Path(task["worktree_path"]) if task["worktree_path"] else None
@@ -158,6 +168,10 @@ def approve_task(db: FleetDB, ai_hub: Path, task_id: str) -> tuple[bool, str]:
 
     if not repo_path.exists():
         return False, f"主仓库不存在: {repo_path}"
+
+    exists_proc = _run_git(repo_path, ["cat-file", "-e", f"{head_sha}^{{commit}}"])
+    if exists_proc.returncode != 0:
+        return False, f"待批 SHA 在主仓库中不存在: {head_sha[:8]}"
 
     # Ensure main repo has no dirty tracked files (untracked ?? files are fine unless conflicting)
     st_proc = _run_git(repo_path, ["status", "--porcelain", "--untracked-files=no"])
@@ -171,16 +185,17 @@ def approve_task(db: FleetDB, ai_hub: Path, task_id: str) -> tuple[bool, str]:
         if wt_st.stdout.strip():
             return False, f"Worktree 尚有未提交改动，拒绝合入:\n{wt_st.stdout.strip()}"
         wt_head = _run_git(wt_path, ["rev-parse", "HEAD"]).stdout.strip()
-        if task["head_sha"] and wt_head != task["head_sha"]:
-            return False, f"Worktree HEAD ({wt_head[:8]}) 与待批指纹 ({task['head_sha'][:8]}) 不一致，已拦截"
+        if wt_head != head_sha:
+            return False, f"Worktree HEAD ({wt_head[:8]}) 与待批指纹 ({head_sha[:8]}) 不一致，已拦截"
 
     cur_branch = _run_git(repo_path, ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
     if cur_branch != "main":
         return False, f"主仓库当前位于分支 `{cur_branch}` 而非 `main`，请切回 `main` 后再批"
 
+    db.add_event(task_id, "HUMAN_APPROVAL", f"{actor} approved {head_sha[:8]}")
     merge_proc = _run_git(
         repo_path,
-        ["merge", "--no-ff", branch, "-m", f"Merge {branch} (approved via QuotaPilot) [skip ci]"],
+        ["merge", "--no-ff", head_sha, "-m", f"Merge {branch} @ {head_sha[:8]} (approved via QuotaPilot by {actor})"],
         timeout=60,
     )
     if merge_proc.returncode != 0:

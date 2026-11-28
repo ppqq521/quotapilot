@@ -98,13 +98,14 @@ Two pillars: **Paseo (:6767)** for coding / diffs / approvals, **QuotaPilot (:77
 - **Phase A advisory router** ✅ merged `main` · `pro plan` / `/api/plan`
 - **Phase B semi-auto executor** ✅ merged `main` · `pro dispatch` + verifier + Yellow-Zone approval
 - **Phase C full autonomy + learning + multi-host** ✅ merged `main` · `pro value` / `pro schedule`
-- **Phase D production hardening** 🌿 next · real-run rollout, sandboxing, observability, multi-host, v1.0
+- **Phase D production hardening MVP** ✅ merged `main` · sandbox policy / `/metrics` / events / learning loop / multi-host discovery
+- **QuotaPilot v1.0 GA** 🚧 in progress · scope and gates in [`docs/RELEASE-PLAN.md`](docs/RELEASE-PLAN.md)
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/RELEASE-PLAN.md`](docs/RELEASE-PLAN.md).
 
 ## 🤝 Contributing & license
 
-Issues and PRs welcome; please run `python3 -m unittest discover -s tests -v` (**110 tests**) before submitting. Rules in [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
+Issues and PRs welcome; please run `python3 -m unittest discover -s tests -v` (**117 tests** before the v1.0 candidate; record the exact candidate SHA in the release log) before submitting. Rules in [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
 
 Inspired by and derived from **Google AI Ultra Maximizer** (<https://github.com/IMYin/google-ultra-maximizer>, MIT). Original copyright retained in [`LICENSE`](LICENSE); acknowledgements in [`CREDITS.md`](CREDITS.md). **MIT License** © QuotaPilot Contributors.
 

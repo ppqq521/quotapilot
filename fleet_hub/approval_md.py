@@ -30,7 +30,7 @@ def process_markdown_decisions(db: FleetDB, ai_hub: Path) -> list[str]:
         task_id = m.group(1)
         task = db.get_task(task_id)
         if task and task["status"] == "AWAITING_APPROVAL":
-            ok, msg = approve_task(db, ai_hub, task_id)
+            ok, msg = approve_task(db, ai_hub, task_id, actor="approval-md")
             actions.append(f"{task_id}: {'APPROVED' if ok else 'ERR'} - {msg}")
 
     for m in REVISE_CHECK_RE.finditer(text):

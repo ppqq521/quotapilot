@@ -261,6 +261,15 @@ class FleetDB:
             rows = conn.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
             return [dict(r) for r in rows]
 
+    def meta_keys(self, prefix: str = "") -> list[str]:
+        """Return all meta keys with ``prefix`` (unbounded, unlike the run index)."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT key FROM meta WHERE substr(key, 1, ?) = ? ORDER BY key",
+                (len(prefix), prefix),
+            ).fetchall()
+        return [str(row["key"]) for row in rows]
+
     def get_meta(self, key: str, default: str = "") -> str:
         with self._connect() as conn:
             row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()

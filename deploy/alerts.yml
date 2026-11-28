@@ -1,0 +1,38 @@
+groups:
+  - name: quotapilot
+    rules:
+      - alert: QuotaPilotKillSwitchEngaged
+        expr: quotapilot_kill_switch == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "QuotaPilot kill switch is engaged"
+          description: "New dispatches are blocked. Inspect unconfirmed stops before releasing."
+
+      - alert: QuotaPilotUnconfirmedStops
+        expr: quotapilot_unconfirmed_stops > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "QuotaPilot has runs stuck in killed_pending_stop"
+          description: "A stop request was not confirmed; reconcile active sessions manually."
+
+      - alert: QuotaPilotBudgetReservedHigh
+        expr: quotapilot_budget_reserved_usd > 2.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "QuotaPilot global budget reservation is high"
+          description: "Open reservations exceed $2.50; verify active runs and caps."
+
+      - alert: QuotaPilotVerificationFailures
+        expr: increase(quotapilot_verification_failed[30m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "QuotaPilot verification failures are rising"
+          description: "More than 3 failed verifications in 30 minutes."

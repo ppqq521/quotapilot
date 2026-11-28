@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .config import RuntimeSecrets, load_secrets, resolve_tool_bin, scrub_env, wrap_cmd
+from .sandbox import make_sandbox_runner
 from .notifier import notify_event
 from .router import FORBIDDEN_MODES, parse_cost_caps
 from .taskgraph import READ_ONLY_TYPES
@@ -48,6 +49,7 @@ from .verifier import (
 )
 
 RUN_PREFIX = "exec_run:"
+BUDGET_PREFIX = "exec_budget:"
 INDEX_KEY = "exec_run_index"
 KILL_KEY = "executor_kill_switch"
 GOOGLE_COMPUTE_PROVIDERS = frozenset({"antigravity", "gemini", "google"})
@@ -61,6 +63,113 @@ SUBAGENT_RULES = (
 _LOCK = threading.RLock()
 
 
+def _csv(value: Any) -> list[str]:
+    return [part.strip() for part in str(value or "").split(",") if part.strip()]
+
+
+def _claim_key(run_id: str) -> str:
+    return f"exec_claim:{run_id}"
+
+
+def _claim_run(db: Any, run_id: str, owner: str, ttl_sec: float = 60.0) -> bool:
+    """Atomically claim a run across processes; stale claims expire after TTL."""
+    key = _claim_key(run_id)
+    now = time.time()
+    with db._connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        try:
+            current = json.loads(row["value"]) if row else {}
+        except (TypeError, json.JSONDecodeError):
+            current = {}
+        current_owner = str(current.get("owner") or "")
+        current_ts = float(current.get("ts") or 0)
+        if current_owner and current_owner != owner and now - current_ts < ttl_sec:
+            return False
+        conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, json.dumps({"owner": owner, "ts": now})),
+        )
+    return True
+
+
+def _release_claim(db: Any, run_id: str, owner: str) -> None:
+    key = _claim_key(run_id)
+    with db._connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        if not row:
+            return
+        try:
+            current = json.loads(row["value"])
+        except (TypeError, json.JSONDecodeError):
+            current = {}
+        if str(current.get("owner") or "") == owner:
+            conn.execute("DELETE FROM meta WHERE key = ?", (key,))
+
+
+def _budget_key(run_id: str) -> str:
+    return f"{BUDGET_PREFIX}{run_id}"
+
+
+def reserve_budget(db: Any, run_id: str, amount: float, cap: float | None) -> tuple[bool, str]:
+    """Atomically reserve RealCost across all active runs."""
+    if cap is None or not math.isfinite(cap) or cap < 0:
+        return False, "未设置有效的全局成本上限，拒绝真跑"
+    if not math.isfinite(amount) or amount < 0:
+        return False, "预算预留必须是有限非负值"
+    key = _budget_key(run_id)
+    with db._connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute("SELECT key, value FROM meta WHERE substr(key, 1, ?) = ?", (len(BUDGET_PREFIX), BUDGET_PREFIX)).fetchall()
+        reserved = 0.0
+        own_previous = 0.0
+        for row in rows:
+            if row["key"] == key:
+                continue
+            try:
+                data = json.loads(row["value"])
+                reserved += float(data.get("reserved") or 0)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+        own = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        if own:
+            try:
+                own_previous = float(json.loads(own["value"]).get("reserved") or 0)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                own_previous = 0.0
+        projected = reserved + amount
+        if projected > cap + 1e-9:
+            return False, f"全局预算预留 ${projected:.4f} 超出上限 ${cap:.2f}（已预留 ${reserved:.4f}）"
+        conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, json.dumps({"reserved": amount, "actual": 0.0, "closed": False})),
+        )
+    return True, ""
+
+
+def record_budget_actual(db: Any, run_id: str, actual: float) -> None:
+    """Close a run's reservation with its actual spend."""
+    key = _budget_key(run_id)
+    with db._connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        if not row:
+            return
+        try:
+            data = json.loads(row["value"])
+        except json.JSONDecodeError:
+            data = {}
+        data["actual"] = float(actual)
+        data["closed"] = True
+        conn.execute("UPDATE meta SET value = ? WHERE key = ?", (json.dumps(data), key))
+
+
+def release_budget(db: Any, run_id: str) -> None:
+    with db._connect() as conn:
+        conn.execute("DELETE FROM meta WHERE key = ?", (_budget_key(run_id),))
+
+
 class ExecutorError(RuntimeError):
     """Raised for Paseo CLI failures during a real run."""
 
@@ -71,15 +180,18 @@ class ExecutorError(RuntimeError):
 class PaseoClient:
     """Thin ``paseo`` CLI wrapper.  Tests inject a fake with the same three methods."""
 
-    def __init__(self, binary: Path | None = None, keep_env: str = "", timeout: float = 120.0) -> None:
+    def __init__(self, binary: Path | None = None, keep_env: str = "", timeout: float = 120.0,
+                 host: str = "") -> None:
         self.binary = binary or resolve_tool_bin("paseo")
         self.keep_env = [k for k in keep_env.replace(";", ",").split(",") if k.strip()]
         self.timeout = timeout
+        self.host = str(host or "").strip()
 
     def _exec(self, args: list[str], cwd: str | None = None) -> str:
         if self.binary is None:
             raise ExecutorError("未找到 paseo CLI（请先安装并启动 paseo daemon）")
-        cmd = wrap_cmd([str(self.binary), *args])
+        full_args = ([f"--host={self.host}"] if self.host else []) + list(args)
+        cmd = wrap_cmd([str(self.binary), *full_args])
         try:
             proc = subprocess.run(
                 cmd,
@@ -117,7 +229,7 @@ class PaseoClient:
         return {
             "status": str(_dig(data, ("status", "state")) or "unknown").lower(),
             "cwd": _dig(data, ("cwd", "worktreePath")),
-            "actual_cost_usd": data.get("actualCostUsd", data.get("actual_cost_usd")),
+            "actual_cost_usd": float(_dig(data, ("actualCostUsd", "actual_cost_usd", "costUsd")) or 0) or None,
         }
 
     def stop(self, agent_id: str, delete: bool = False) -> None:
@@ -125,12 +237,14 @@ class PaseoClient:
 
 
 def _dig(data: Any, keys: tuple[str, ...], depth: int = 3) -> str:
-    """Find the first of ``keys`` in a (possibly nested) Paseo JSON blob."""
+    """Find the first of ``keys`` (case-insensitive) in a Paseo JSON blob."""
     if depth < 0 or not isinstance(data, dict):
         return ""
+    lowered = {str(k).lower(): v for k, v in data.items()}
     for key in keys:
-        if isinstance(data.get(key), (str, int)) and str(data[key]):
-            return str(data[key])
+        value = lowered.get(key.lower())
+        if isinstance(value, (str, int, float)) and str(value):
+            return str(value)
     for value in data.values():
         if isinstance(value, dict):
             found = _dig(value, keys, depth - 1)
@@ -269,6 +383,9 @@ def build_call(
     prompt = build_prompt(goal, a, prior_failure)
     mode = str(a.get("mode") or "")
     thinking = str(a.get("thinking") or "")
+    if provider.strip().lower() == "pi":
+        # Pi has no provider-specific modes; passing --mode fails agent creation.
+        mode = ""
     title = f"[{run_id[-6:]}] {a.get('node_id')}: {a.get('title')}"[:80]
     labels = {"fleet_run": run_id, "fleet_node": str(a.get("node_id")), "fleet_tier": str(tier_idx), "notify": "finish"}
     argv = ["paseo", "run", "--no-wait", "--json", "--title", title, "--provider", f"{provider}/{model}"]
@@ -317,10 +434,16 @@ def real_run_blockers(secrets: RuntimeSecrets, db: Any = None) -> list[str]:
     out: list[str] = []
     if not secrets.router_enabled:
         out.append("FLEET_ROUTER_ENABLED=0（需显式设为 1）")
-    if str(secrets.autopilot_level).lower() not in ("assisted", "auto"):
-        out.append(f"FLEET_AUTOPILOT_LEVEL={secrets.autopilot_level}（真跑需 assisted 或 auto）")
+    if str(secrets.autopilot_level).lower() == "auto":
+        out.append("FLEET_AUTOPILOT_LEVEL=auto（v1.0 GA 仅开放 assisted；auto 属 v1.1）")
+    elif str(secrets.autopilot_level).lower() not in ("assisted", "auto"):
+        out.append(f"FLEET_AUTOPILOT_LEVEL={secrets.autopilot_level}（真跑需 assisted）")
     if secrets.executor_dry_run:
         out.append("FLEET_EXECUTOR_DRY_RUN=1（默认干跑；真跑需显式设为 0）")
+    if getattr(secrets, "sandbox_required", True) and not getattr(secrets, "sandbox_image", ""):
+        out.append("FLEET_SANDBOX_IMAGE 未配置（真跑必须指定受控沙箱镜像）")
+    if getattr(secrets, "sandbox_required", True) and not getattr(secrets, "sandbox_paseo_host", ""):
+        out.append("FLEET_SANDBOX_PASEO_HOST 未配置（真跑必须指向已容器化的 Paseo daemon）")
     if kill_engaged(db, secrets):
         out.append("kill 开关已开启（先 release）")
     return out
@@ -438,6 +561,15 @@ def list_runs(db: Any, limit: int = 10) -> list[dict[str, Any]]:
     return runs
 
 
+def all_runs(db: Any) -> list[dict[str, Any]]:
+    """Enumerate every persisted run, not just the capped UI index."""
+    meta_keys = getattr(db, "meta_keys", None)
+    if callable(meta_keys):
+        run_ids = [key[len(RUN_PREFIX):] for key in meta_keys(RUN_PREFIX)]
+        return [r for r in (get_run(db, rid) for rid in run_ids) if r]
+    return list_runs(db, limit=10_000)
+
+
 def run_summary(run: dict[str, Any]) -> dict[str, Any]:
     return {
         "run_id": run["run_id"], "status": run["status"], "goal": run.get("goal", ""),
@@ -517,12 +649,21 @@ def _launch(run: dict[str, Any], nid: str, *, client: Any, db: Any, secrets: Run
         pass
 
 
+def _map_worktree_path(wt: str, secrets: RuntimeSecrets) -> str:
+    container_root = str(getattr(secrets, "sandbox_worktree_container_root", "") or "").rstrip("/")
+    host_root = str(getattr(secrets, "sandbox_worktree_host_root", "") or "").rstrip("/")
+    if wt and container_root and host_root and (wt == container_root or wt.startswith(container_root + "/")):
+        return host_root + wt[len(container_root):]
+    return wt
+
+
 def _finalize(run: dict[str, Any], nid: str, agent_status: dict[str, Any], *, db: Any, secrets: RuntimeSecrets,
               ai_hub: Path | None, verify_runner: Any, notifications: list[tuple[str, str]]) -> None:
     node = run["nodes"][nid]
     a = node["assignment"]
     wt = node.get("worktree") or agent_status.get("cwd") or ""
     wt = str(Path(wt).expanduser()) if wt else ""
+    wt = _map_worktree_path(wt, secrets)
     node["worktree"] = wt
     read_only = a.get("type") in READ_ONLY_TYPES
     if agent_status.get("status") in ("error", "failed", "stopped"):
@@ -584,41 +725,52 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
     """One scheduler tick: finalize finished agents, launch ready nodes (concurrency-capped)."""
     secrets = secrets or load_secrets()
     notifications: list[tuple[str, str]] = []
-    with _LOCK:
-        run = get_run(db, run_id)
-        if run is None:
-            raise KeyError(run_id)
-        if run["status"] not in ("running",):
-            return run
-        client = client or PaseoClient(keep_env=secrets.executor_keep_env)
-        for nid, node in run["nodes"].items():
-            if node["state"] == "running":
-                try:
-                    st = client.status(node["agent_id"])
-                except ExecutorError:
-                    continue
-                if st.get("status") in FINISHED_STATUSES:
-                    _finalize(run, nid, st, db=db, secrets=secrets, ai_hub=ai_hub,
-                              verify_runner=verify_runner, notifications=notifications)
-        if kill_engaged(db, secrets):
-            run["status"] = "killed"
-        else:
-            running = sum(1 for n in run["nodes"].values() if n["state"] == "running")
+    owner = f"{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    run = get_run(db, run_id)
+    if run is None:
+        raise KeyError(run_id)
+    if run["status"] != "running":
+        return run
+    if not _claim_run(db, run_id, owner):
+        return run
+    try:
+        with _LOCK:
+            run = get_run(db, run_id)
+            if run is None or run["status"] != "running":
+                return run
+            client = client or PaseoClient(keep_env=secrets.executor_keep_env, host=getattr(secrets, "sandbox_paseo_host", ""))
             for nid, node in run["nodes"].items():
-                if running >= max(1, secrets.max_concurrency):
-                    break
-                if node["state"] == "pending" and _ready(run, node):
-                    _launch(run, nid, client=client, db=db, secrets=secrets, notifications=notifications)
-                    running += node["state"] == "running"
-            for nid, node in run["nodes"].items():  # dependents of failed nodes can never run
-                if node["state"] == "pending" and any(run["nodes"][d]["state"] in ("failed", "killed") for d in node["depends_on"]):
-                    node.update(state="failed", note="upstream dependency failed")
-            states = {n["state"] for n in run["nodes"].values()}
-            if states <= {"delivered"}:
-                run["status"] = "done"
-            elif not states & {"pending", "running"}:
-                run["status"] = "failed"
-        save_run(db, run)
+                if node["state"] == "running":
+                    try:
+                        st = client.status(node["agent_id"])
+                    except ExecutorError:
+                        continue
+                    if st.get("status") in FINISHED_STATUSES:
+                        _finalize(run, nid, st, db=db, secrets=secrets, ai_hub=ai_hub,
+                                  verify_runner=verify_runner, notifications=notifications)
+            if kill_engaged(db, secrets):
+                run["status"] = "killed"
+            else:
+                running = sum(1 for n in run["nodes"].values() if n["state"] == "running")
+                for nid, node in run["nodes"].items():
+                    if running >= max(1, secrets.max_concurrency):
+                        break
+                    if node["state"] == "pending" and _ready(run, node):
+                        _launch(run, nid, client=client, db=db, secrets=secrets, notifications=notifications)
+                        running += node["state"] == "running"
+                for nid, node in run["nodes"].items():  # dependents of failed nodes can never run
+                    if node["state"] == "pending" and any(run["nodes"][d]["state"] in ("failed", "killed") for d in node["depends_on"]):
+                        node.update(state="failed", note="upstream dependency failed")
+                states = {n["state"] for n in run["nodes"].values()}
+                if states <= {"delivered"}:
+                    run["status"] = "done"
+                elif not states & {"pending", "running"}:
+                    run["status"] = "failed"
+                save_run(db, run)
+                if run["status"] in ("done", "failed", "killed", "killed_pending_stop"):
+                    record_budget_actual(db, run_id, float(run.get("spent_real_usd") or 0.0))
+    finally:
+        _release_claim(db, run_id, owner)
     for event, body in notifications:
         notify_event(secrets, event, body)
     return run
@@ -682,6 +834,9 @@ def dispatch(
         "caps": caps, "problems": problems, "cost_problems": cost_problems,
         "real_run_blockers": blockers, "warnings": warnings,
         "human_merge_required": True,
+        "sandbox_required": bool(getattr(secrets, "sandbox_required", True)),
+        "sandbox_image": getattr(secrets, "sandbox_image", ""),
+        "sandbox_paseo_host": getattr(secrets, "sandbox_paseo_host", ""),
     }
     if dry_run:
         result["message"] = (f"干跑：将向 Paseo 发出 {len(calls)} 次 create_agent（未创建任何 agent）；"
@@ -695,6 +850,18 @@ def dispatch(
     if db is None:
         result.update(ok=False, message="拒绝真跑：缺少 DB（需要登记运行与审批）")
         return result
+    global_cap = parse_cost_caps(secrets.cost_caps).get("total_usd")
+    reserved_ok, reserved_msg = reserve_budget(db, run_id, sum(c.real_cost_usd for c in calls), global_cap)
+    if not reserved_ok:
+        result.update(ok=False, message="拒绝真跑：" + reserved_msg)
+        return result
+    if verify_runner is None and getattr(secrets, "sandbox_required", True):
+        verify_runner = make_sandbox_runner(
+            getattr(secrets, "sandbox_image", ""),
+            allowed_domains=_csv(getattr(secrets, "sandbox_allowed_domains", "")),
+            allowed_mcp=_csv(getattr(secrets, "sandbox_allowed_mcp", "")),
+            allowed_plugins=_csv(getattr(secrets, "sandbox_allowed_plugins", "")),
+        )
     nodes: dict[str, Any] = {}
     for a in assigns:
         nid = str(a.get("node_id"))
@@ -718,7 +885,7 @@ def dispatch(
             with db._connect() as conn:
                 conn.execute("UPDATE fleet_schedules SET run_id = ? WHERE name = ?", (run_id, schedule_name))
     db.add_event(run_id, "EXEC_RUN_START", f"{goal[:120]} | nodes={len(nodes)} | caps={caps}")
-    client = client or PaseoClient(keep_env=secrets.executor_keep_env)
+    client = client or PaseoClient(keep_env=secrets.executor_keep_env, host=getattr(secrets, "sandbox_paseo_host", ""))
     deadline = time.monotonic() + wait_timeout
     while True:
         run = advance_run(db, run_id, secrets=secrets, client=client, ai_hub=ai_hub, verify_runner=verify_runner)
@@ -733,39 +900,64 @@ def dispatch(
 
 
 def engage_kill(db: Any, *, client: Any = None, secrets: RuntimeSecrets | None = None, hard: bool = False) -> dict[str, Any]:
-    """One-click kill: block all launches, stop every running agent, mark runs killed."""
+    """Block new launches, then reconcile every persisted active session.
+
+    A failed stop is never reported as killed: the node stays in
+    ``stop_unconfirmed`` so a human/operator can retry after inspection.
+    """
     secrets = secrets or load_secrets()
     with _LOCK:
         db.set_meta(KILL_KEY, "1")
         stopped: list[str] = []
         errors: list[str] = []
-        client = client or PaseoClient(keep_env=secrets.executor_keep_env)
-        for run in list_runs(db, limit=50):
-            if run["status"] != "running":
+        unconfirmed: list[str] = []
+        client = client or PaseoClient(keep_env=secrets.executor_keep_env, host=getattr(secrets, "sandbox_paseo_host", ""))
+        for run in all_runs(db):
+            if run["status"] not in ("running", "killed_pending_stop"):
                 continue
+            has_unconfirmed = False
             for nid, node in run["nodes"].items():
                 if node["state"] == "running" and node.get("agent_id"):
+                    agent_id = node["agent_id"]
                     try:
-                        client.stop(node["agent_id"], delete=hard)
-                        stopped.append(node["agent_id"])
+                        client.stop(agent_id, delete=hard)
+                        stopped.append(agent_id)
+                        node.update(state="killed", note="killed by kill switch")
                     except ExecutorError as exc:
-                        errors.append(f"{node['agent_id']}: {exc}")
-                    node.update(state="killed", note="killed by kill switch")
+                        errors.append(f"{agent_id}: {exc}")
+                        unconfirmed.append(agent_id)
+                        has_unconfirmed = True
+                        node.update(state="stop_unconfirmed", note=f"kill stop failed: {exc}")
                     if db.get_task(node["task_id"]):
-                        db.update_task_fields(node["task_id"], status="FAILED", revision_note="killed by kill switch")
-                elif node["state"] == "pending":
+                        db.update_task_fields(node["task_id"], status="FAILED", revision_note=node["note"][:500])
+                elif node["state"] in ("pending", "stop_unconfirmed"):
+                    if node["state"] == "stop_unconfirmed":
+                        has_unconfirmed = True
                     node.update(state="killed", note="killed by kill switch")
-            run["status"] = "killed"
+            run["status"] = "killed_pending_stop" if has_unconfirmed else "killed"
             save_run(db, run)
-        db.add_event("executor", "KILL_SWITCH", f"stopped={len(stopped)} hard={hard} errors={len(errors)}")
-    return {"ok": not errors, "killed_agents": stopped, "errors": errors, "kill_switch": True,
-            "message": f"kill 已触发：停止 {len(stopped)} 个 agent；新派发已被阻断（release 后可恢复）"}
+        db.add_event(
+            "executor",
+            "KILL_SWITCH",
+            f"stopped={len(stopped)} unconfirmed={len(unconfirmed)} hard={hard} errors={len(errors)}",
+        )
+    return {
+        "ok": not errors,
+        "killed_agents": stopped,
+        "unconfirmed_agents": unconfirmed,
+        "errors": errors,
+        "kill_switch": True,
+        "message": (
+            f"kill 已触发：停止 {len(stopped)} 个 agent；"
+            f"未确认停止 {len(unconfirmed)} 个（保留可重试）；新派发已被阻断"
+        ),
+    }
 
 
 def release_kill(db: Any) -> dict[str, Any]:
     db.set_meta(KILL_KEY, "")
     db.add_event("executor", "KILL_RELEASED", "kill switch released by human")
-    return {"ok": True, "kill_switch": False, "message": "kill 开关已解除（若设置了 FLEET_KILL_SWITCH=1 仍需移除该环境变量）"}
+    return {"ok": True, "kill_switch": False, "message": "kill 开关已解除（仅允许新派发；请先对账未确认停止的会话）"}
 
 
 def executor_status(db: Any, secrets: RuntimeSecrets | None = None) -> dict[str, Any]:

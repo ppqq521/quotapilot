@@ -36,7 +36,7 @@ def send_notification(secrets: RuntimeSecrets, title: str, body: str) -> tuple[b
     """Dispatch notification via `apprise` CLI across all configured channels (Telegram/Bark/Slack/...)."""
     urls = secrets.all_notify_urls()
     if not urls:
-        return False, "未配置通知通道（请填写 ~/.config/QuotaPilot/secrets.env 中的 FLEET_NOTIFY_URLS 或 TELEGRAM_*）"
+        return False, "未配置通知通道（请填写 ~/.config/pro-maximizer/secrets.env 中的 FLEET_NOTIFY_URLS 或 TELEGRAM_*）"
 
     apprise_bin = resolve_tool_bin("apprise")
     if apprise_bin is not None:

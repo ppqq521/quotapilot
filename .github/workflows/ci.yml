@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "release/**"]
 
 jobs:
   test:
@@ -18,7 +18,57 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install test tools
+        run: python -m pip install coverage
       - name: Run unit & open-source hygiene tests
-        run: python3 -m unittest discover -s tests -v
+        run: |
+          COVERAGE_FILE="${RUNNER_TEMP:-/tmp}/quotapilot-coverage" python -m coverage run --source=fleet_hub -m unittest discover -s tests -v
+          COVERAGE_FILE="${RUNNER_TEMP:-/tmp}/quotapilot-coverage" python -m coverage report --fail-under=70
+      - name: Compile all Python modules
+        run: python -m compileall -q fleet_hub
       - name: Validate bootstrap script syntax
         run: bash -n scripts/bootstrap.sh
+
+  notify-smoke:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install apprise
+        run: python -m pip install apprise
+      - name: End-to-end notification self-test
+        run: python scripts/notify_selftest.py
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Verify artifact metadata
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          wheel = glob.glob("dist/*.whl")[0]
+          with zipfile.ZipFile(wheel) as z:
+              meta = z.read([n for n in z.namelist() if n.endswith("METADATA")][0]).decode()
+              assert "Name: quotapilot" in meta
+              assert "Version: 2.4.0" in meta
+              entry = z.read([n for n in z.namelist() if n.endswith("entry_points.txt")][0]).decode()
+              assert "pro = fleet_hub.cli_entry:main" in entry
+          print("artifact metadata ok")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quotapilot-dist
+          path: dist/*
+

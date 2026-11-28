@@ -8,7 +8,10 @@ import unittest
 from argparse import Namespace
 from contextlib import redirect_stdout
 from pathlib import Path
-from urllib.request import urlopen
+from subprocess import CompletedProcess
+from types import SimpleNamespace
+import urllib.error
+from urllib.request import Request, urlopen
 from unittest.mock import Mock, patch
 
 from fleet_hub import executor
@@ -19,7 +22,9 @@ from fleet_hub.config import RuntimeSecrets
 from fleet_hub.db import FleetDB
 from fleet_hub.notifier import notify_event
 from fleet_hub.planner import build_plan, persist_plan
-from fleet_hub.sandbox import preview_sandbox
+from fleet_hub.sandbox import execute_sandbox, make_sandbox_runner, preview_sandbox
+from fleet_hub.sandbox_verify import verify_sandbox_environment
+from fleet_hub.service_manager import _daemon_command
 from fleet_hub.taskgraph import TaskGraph, TaskNode
 
 
@@ -84,6 +89,94 @@ class TestSandbox(unittest.TestCase):
             with self.assertRaises(NotImplementedError):
                 preview_sandbox("image", ["true"], backend=backend)
 
+    def test_execute_dry_run_never_invokes_runner(self) -> None:
+        calls: list[object] = []
+
+        def runner(argv, child_env, timeout):
+            calls.append(argv)
+            return CompletedProcess(argv, 0, "should-not-run", "")
+
+        result = execute_sandbox("image", ["true"], env={}, dry_run=True, runner=runner)
+        self.assertTrue(result.ok)
+        self.assertFalse(result.executed)
+        self.assertEqual(calls, [])
+        self.assertIn("--network=none", result.argv)
+
+    def test_execute_rejects_policy_violations_before_running(self) -> None:
+        def runner(argv, child_env, timeout):
+            self.fail("runner must not be called for invalid policy")
+
+        result = execute_sandbox("image", ["true"], mcp=["extra"], env={}, dry_run=False, runner=runner)
+        self.assertFalse(result.ok)
+        self.assertFalse(result.executed)
+        self.assertTrue(any("MCP is not allowlisted" in v for v in result.violations))
+
+    def test_execute_rejects_network_egress_until_controlled_backend_exists(self) -> None:
+        def runner(argv, child_env, timeout):
+            self.fail("runner must not be called when egress backend is unavailable")
+
+        result = execute_sandbox(
+            "image",
+            ["true"],
+            allowed_domains=["api.example.org"],
+            destinations={"api.example.org": ["8.8.8.8"]},
+            env={},
+            dry_run=False,
+            runner=runner,
+        )
+        self.assertFalse(result.ok)
+        self.assertFalse(result.executed)
+        self.assertTrue(any("controlled egress" in v for v in result.violations))
+
+    def test_execute_scrubs_env_and_uses_injected_runner(self) -> None:
+        captured: dict[str, object] = {}
+
+        def runner(argv, child_env, timeout):
+            captured["argv"] = argv
+            captured["env"] = child_env
+            captured["timeout"] = timeout
+            return CompletedProcess(argv, 0, "ok", "")
+
+        result = execute_sandbox(
+            "image",
+            ["true"],
+            env={"OPENAI_API_KEY": "secret", "PATH": "/bin"},
+            dry_run=False,
+            runner=runner,
+            timeout=7.5,
+        )
+        self.assertTrue(result.ok)
+        self.assertTrue(result.executed)
+        self.assertEqual(result.stdout, "ok")
+        child_env = captured["env"]
+        assert isinstance(child_env, dict)
+        self.assertNotIn("OPENAI_API_KEY", child_env)
+        self.assertEqual(child_env.get("PATH"), "/bin")
+        self.assertEqual(captured["timeout"], 7.5)
+
+    def test_make_sandbox_runner_mounts_cwd_and_scrubs_env(self) -> None:
+        captured: dict[str, object] = {}
+
+        def runner(argv, child_env, timeout):
+            captured["argv"] = argv
+            captured["env"] = child_env
+            return CompletedProcess(argv, 0, "passed", "")
+
+        with tempfile.TemporaryDirectory() as td:
+            sandbox_runner = make_sandbox_runner("python:3.11", runner=runner)
+            code, output = sandbox_runner(["python", "-V"], td, {"OPENAI_API_KEY": "secret", "PATH": "/bin"}, 5)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "passed")
+        argv = captured["argv"]
+        assert isinstance(argv, tuple)
+        self.assertIn("-v", argv)
+        self.assertIn("-w", argv)
+        self.assertIn("/workspace", argv)
+        child_env = captured["env"]
+        assert isinstance(child_env, dict)
+        self.assertNotIn("OPENAI_API_KEY", child_env)
+
 
 class TestProduction(unittest.TestCase):
     def setUp(self):
@@ -93,6 +186,7 @@ class TestProduction(unittest.TestCase):
         self.db = FleetDB(self.path / "test.sqlite")
         self.secrets = RuntimeSecrets(
             router_enabled=True, autopilot_level="assisted", executor_dry_run=False,
+            sandbox_image="python:3.11", sandbox_paseo_host="sandbox:6779",
             fleet_notify_urls="test://example.org",
         )
 
@@ -149,7 +243,9 @@ class TestProduction(unittest.TestCase):
     @patch("fleet_hub.cockpit.load_secrets", return_value=RuntimeSecrets())
     def test_metrics_reads_persisted_snapshot(self, _secrets):
         self.db.set_meta(executor.KILL_KEY, "1")
-        self.db.set_meta(executor.RUN_PREFIX + "example", "{}")
+        self.db.set_meta(executor.RUN_PREFIX + "example", json.dumps({"status": "running"}))
+        self.db.set_meta(executor.BUDGET_PREFIX + "example", json.dumps({"reserved": 1.5, "actual": 0, "closed": False}))
+        self.db.set_meta("exec_claim:example", json.dumps({"owner": "test", "ts": 1}))
         self.db.upsert_task({
             "task_id": "task1", "project": "test", "project_repo_path": "", "title": "test",
             "source_file": "executor", "content_sha256": "sha1", "raw_markdown": "",
@@ -171,9 +267,152 @@ class TestProduction(unittest.TestCase):
                         "roi_measured_attempts", "roi_valued_outputs", "verification_passed"):
                 self.assertIn(f"quotapilot_{key} 1\n", metrics)
             self.assertIn("quotapilot_verification_failed 0\n", metrics)
+            self.assertIn("quotapilot_running_runs 1\n", metrics)
+            self.assertIn("quotapilot_active_run_claims 1\n", metrics)
+            self.assertIn("quotapilot_budget_active_reservations 1\n", metrics)
+            self.assertIn("quotapilot_budget_reserved_usd 1.5\n", metrics)
         finally:
             cockpit.shutdown()
             thread.join(timeout=5)
+
+
+    def test_service_daemon_command_targets_daemon(self) -> None:
+        cmd = _daemon_command()
+        self.assertGreaterEqual(len(cmd), 3)
+        self.assertEqual(cmd[-1], "daemon")
+        self.assertTrue(any("fleet" in part or "fleet_hub" in part for part in cmd))
+
+
+    def test_apply_settings_form_validation_and_persist(self) -> None:
+        server = CockpitServer(self.db, self.path, port=0)
+        updated = RuntimeSecrets(
+            subscription_monthly_usd=10.0,
+            paid_api_monthly_usd=5.0,
+            paid_api_external_used_usd=1.0,
+        )
+        with patch("fleet_hub.cockpit.save_settings_patch") as save, patch(
+            "fleet_hub.cockpit.load_secrets", return_value=updated
+        ), patch("fleet_hub.cockpit.invalidate_telemetry_cache"), patch(
+            "fleet_hub.cockpit.collect_cockpit_snapshot"
+        ):
+            ok, msg = server.apply_settings_form({"PAID_API_MONTHLY_USD": "-1"})
+            self.assertFalse(ok)
+            ok, msg = server.apply_settings_form({"PAID_API_MONTHLY_USD": "abc"})
+            self.assertFalse(ok)
+            ok, msg = server.apply_settings_form({"PAID_API_MONTHLY_USD": "5", "FLEET_PROXY": "http://proxy"})
+            self.assertTrue(ok, msg)
+            save.assert_called_once()
+            self.assertEqual(save.call_args.args[0]["PAID_API_MONTHLY_USD"], "5")
+        server.server.server_close()
+
+    def test_route_guardrails_require_confirm_and_existing_plan(self) -> None:
+        server = CockpitServer(self.db, self.path, port=0)
+        host, port = server.server.server_address
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://{host}:{port}"
+
+        def post(path: str, payload: dict) -> tuple[int, dict]:
+            req = Request(
+                base + path,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urlopen(req, timeout=5) as response:
+                    return response.status, json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                return exc.code, json.loads(exc.read().decode("utf-8"))
+
+        try:
+            status, body = post("/api/route/apply", {"csrf": server.csrf_token, "run": "1", "budget": "1"})
+            self.assertEqual(status, 400, body)
+            self.assertEqual(body["error"], "confirm_required")
+            status, body = post(
+                "/api/route/apply",
+                {"csrf": server.csrf_token, "run": "1", "confirm": "RUN", "budget": "1"},
+            )
+            self.assertEqual(status, 404)
+            self.assertEqual(body["error"], "no_plan")
+            status, body = post("/api/route/kill", {"csrf": server.csrf_token, "release": "1"})
+            self.assertEqual(status, 200)
+            self.assertTrue(body["ok"])
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+    def test_route_apply_advance_and_research_paths(self) -> None:
+        server = CockpitServer(self.db, self.path, port=0)
+        host, port = server.server.server_address
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://{host}:{port}"
+
+        fake_plan = SimpleNamespace(
+            ok=True, goal="g", assignments=[{"node_id": "n1"}], est_cost=0.0, message="planned",
+            to_dict=lambda: {"goal": "g", "assignments": [{"node_id": "n1"}], "ok": True},
+        )
+        fake_research = SimpleNamespace(ok=True, message="researched", backend="fake", report_path="", citations=[])
+
+        def post(path: str, payload: dict) -> tuple[int, dict]:
+            req = Request(
+                base + path, data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, method="POST",
+            )
+            try:
+                with urlopen(req, timeout=5) as response:
+                    return response.status, json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                return exc.code, json.loads(exc.read().decode("utf-8"))
+
+        try:
+            with patch("fleet_hub.cockpit.build_plan", return_value=fake_plan), patch(
+                "fleet_hub.cockpit.persist_plan"
+            ), patch(
+                "fleet_hub.executor.dispatch", return_value={"ok": True, "goal": "g", "calls": [], "executed": False}
+            ):
+                status, body = post("/api/route/apply", {"csrf": server.csrf_token, "goal": "g", "budget": "1"})
+                self.assertEqual(status, 200, body)
+            with patch(
+                "fleet_hub.executor.advance_run", return_value={"run_id": "r1", "status": "running"}
+            ), patch("fleet_hub.executor.run_summary", return_value={"run_id": "r1"}):
+                status, body = post("/api/route/advance", {"csrf": server.csrf_token, "run_id": "r1"})
+                self.assertEqual(status, 200, body)
+            with patch("fleet_hub.deep_research.run_research", return_value=fake_research):
+                status, body = post("/api/research", {"csrf": server.csrf_token, "query": "q"})
+                self.assertEqual(status, 200, body)
+                self.assertEqual(body["backend"], "fake")
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+class TestSandboxVerify(unittest.TestCase):
+    def test_preflight_requires_image_nonlocal_host_and_json(self) -> None:
+        def docker_runner(argv, timeout):
+            return CompletedProcess(argv, 0, "sha256:image" if "inspect" in argv else "24.0", "")
+
+        def paseo_runner(argv, timeout):
+            return CompletedProcess(argv, 0, '{"status": "running"}', "")
+
+        secrets = RuntimeSecrets(sandbox_image="python:3.11", sandbox_paseo_host="sandbox:6779")
+        with patch("fleet_hub.sandbox_verify.resolve_tool_bin", side_effect=lambda name: Path(f"/bin/{name}")):
+            result = verify_sandbox_environment(secrets, docker_runner=docker_runner, paseo_runner=paseo_runner)
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["runtime_proof_required"])
+
+        local = RuntimeSecrets(sandbox_image="python:3.11", sandbox_paseo_host="127.0.0.1:6767")
+        with patch("fleet_hub.sandbox_verify.resolve_tool_bin", side_effect=lambda name: Path(f"/bin/{name}")):
+            result = verify_sandbox_environment(local, docker_runner=docker_runner, paseo_runner=paseo_runner)
+        self.assertFalse(result["ok"])
+        self.assertTrue(any(c["name"] == "paseo_host_non_local" and not c["ok"] for c in result["checks"]))
+
+        missing = RuntimeSecrets()
+        with patch("fleet_hub.sandbox_verify.resolve_tool_bin", return_value=None):
+            result = verify_sandbox_environment(missing)
+        self.assertFalse(result["ok"])
 
 
 class TestHostDiscovery(unittest.TestCase):

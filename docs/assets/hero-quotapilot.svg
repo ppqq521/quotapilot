@@ -66,5 +66,5 @@
     <text x="828" y="314" text-anchor="middle">Deep research</text>
   </g>
 
-  <text x="68" y="378" fill="#4f6f6c" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial" font-size="14">v2.3 · MIT · loopback-only (127.0.0.1:7788)</text>
+  <text x="68" y="378" fill="#4f6f6c" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial" font-size="14">v1.0 GA · MIT · loopback-only (127.0.0.1:7788)</text>
 </svg>

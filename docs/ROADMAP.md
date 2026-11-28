@@ -1,6 +1,6 @@
 # QuotaPilot 路线图（ROADMAP）
 
-> 状态：Part A（品牌化）与 Phase 0（深度调研）已完成并合并到 `main`。以下为后续 Phase A/B/C 的执行细节，供在本仓库工作的 Agent 继续推进。全部默认关闭 / dry-run / 沙箱，合并 main 权留给人。
+> 状态：Part A / Phase 0 / A / B / C / D(MVP) 均已合并到 `main`。v1.0 GA 的执行范围、准入、排期与回滚见 [`RELEASE-PLAN.md`](RELEASE-PLAN.md)；Codex 审核见 [`RELEASE-PLAN-REVIEW.md`](RELEASE-PLAN-REVIEW.md)。下列 Phase 细节保留作架构背景，不再表示待办状态。
 
 ## 目标与成功标准
 一句话项目目标 → 自动 DAG 拆解 → 按 `(任务类型 × 模型 × Harness)` 能力 + 剩余额度 + 真实成本 路由 → Paseo 并行执行 → 独立校验 → 交叉评审 → 人工合并 → 价值台账。
@@ -15,7 +15,7 @@
 - Worktree≠沙箱：高自治跑 Docker/E2B/microVM；禁全通网络（阻 `169.254.0.0/16`）；MCP 白名单；三道人审（规格/交叉评审/合并权留人）。
 
 ## Phase A — 建议式路由（先做，不执行）
-> **状态：已在分支 `phase-a-router` 实现（待人类审阅合并）**：`intake/taskgraph/agent_registry/router/planner` + `POST/GET /api/plan` + 驾驶舱「自动编排预览」+ `pro plan`；单测见 `tests/test_phase_a_router.py`。Phase A 恒为 `suggest`，响应里 `executed=false`；`FLEET_PROFILE_MAP` 形如 `implement=claude/claude-sonnet-5-5`（按任务类型的软偏好，硬约束仍优先）。
+> **状态：已合并 `main`**：`intake/taskgraph/agent_registry/router/planner` + `POST/GET /api/plan` + 驾驶舱「自动编排预览」+ `pro plan`；恒为 `suggest`，响应里 `executed=false`。`FLEET_PROFILE_MAP` 形如 `implement=claude/claude-sonnet-5-5`（按任务类型的软偏好，硬约束仍优先）。
 新增模块：
 - `fleet_hub/intake.py`：目标→结构化需求（读 INBOX / `pro plan "<goal>"`）。
 - `fleet_hub/taskgraph.py`：拆为 DAG（节点含 `type/难度/依赖/验收命令/可改文件白名单`），环检测。
@@ -41,7 +41,7 @@
 - 验收：月度过期浪费下降、ROI 可视化、无越界。
 
 ## Phase D — 生产化 / 上线就绪（承接 Phase C）
-> 状态：未开始（下一阶段）。目标：从"能跑"到"敢真用、可观测、可上线"。
+> 状态：MVP 已合并 `main`；v1.0 GA 剩余项与准入见 [`RELEASE-PLAN.md`](RELEASE-PLAN.md)。目标：从"能跑"到"敢真用、可观测、可上线"。GA 范围收窄为 macOS/Linux 单机、显式 `assisted`、强制沙箱、人工合并；真 `auto` / 多机 / 在线学习 / Grafana / Windows 进入 v1.1。
 交付：
 1) **真跑 rollout**：`assisted/auto` 按项目灰度；黄区审批 UI 完整闭环（计划→派发→校验→审批→合并）。
 2) **执行沙箱**：高自治任务落 Docker/E2B/microVM；网络显式域名白名单、阻 `169.254.0.0/16`、MCP/插件签名白名单；执行前剔除冲突 `*_API_KEY`。

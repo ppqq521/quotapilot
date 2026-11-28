@@ -20,6 +20,8 @@ from fleet_hub.mausbot_bridge import (
     rebalance_openmausbot_models,
 )
 from fleet_hub.notifier import send_test_message
+from fleet_hub.release_gate import evaluate_release_gate, render_release_gate
+from fleet_hub.sandbox_verify import verify_sandbox_environment
 from fleet_hub.service_manager import init_workspace, manage_service
 from fleet_hub.telemetry import collect_cockpit_snapshot, invalidate_telemetry_cache, sync_gcp_credits_live
 from fleet_hub.worktree import approve_task, create_isolated_worktree, request_revision, resolve_repo_map
@@ -147,7 +149,7 @@ def cmd_approve(args: argparse.Namespace) -> int:
     ai_hub = detect_ai_hub()
     db = FleetDB()
     secrets = load_secrets()
-    ok, msg = approve_task(db, ai_hub, args.task_id)
+    ok, msg = approve_task(db, ai_hub, args.task_id, actor="cli")
     render_approval_center(db, ai_hub, secrets)
     print(msg)
     return 0 if ok else 1
@@ -178,6 +180,28 @@ def cmd_init(_args: argparse.Namespace) -> int:
     for line in init_workspace():
         print(f"✓ {line}")
     return 0
+
+
+def cmd_sandbox(args: argparse.Namespace) -> int:
+    secrets = load_secrets()
+    result = verify_sandbox_environment(secrets)
+    if getattr(args, "json", False):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"Sandbox preflight: {'OK' if result['ok'] else 'BLOCKED'}")
+        for check in result["checks"]:
+            print(f"  [{'ok' if check['ok'] else 'FAIL'}] {check['name']}: {check['detail']}")
+        print(f"  note: {result['note']}")
+    return 0 if result["ok"] else 1
+
+
+def cmd_release_gate(args: argparse.Namespace) -> int:
+    result = evaluate_release_gate(secrets=load_secrets())
+    if getattr(args, "json", False):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(render_release_gate(result))
+    return 0 if result["ok"] else 1
 
 
 def cmd_service(args: argparse.Namespace) -> int:
@@ -473,7 +497,7 @@ def cmd_rebalance(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="pro", description="QuotaPilot (QuotaPilot v2.3)")
+    parser = argparse.ArgumentParser(prog="pro", description="QuotaPilot v1.0 GA (package 2.4.0)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_scan = sub.add_parser("scan", help="Scan AI-Projects once")
@@ -487,6 +511,14 @@ def main() -> int:
 
     p_doc = sub.add_parser("doctor", help="Check installed open-source wheels (paseo, agy-lens, agent-desktop, apprise)")
     p_doc.set_defaults(func=cmd_doctor)
+
+    p_sandbox = sub.add_parser("sandbox", help="Verify enforced sandbox prerequisites (image, Docker, containerized Paseo endpoint)")
+    p_sandbox.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_sandbox.set_defaults(func=cmd_sandbox)
+
+    p_gate = sub.add_parser("release-gate", help="Run the local v1.0 GA release gate")
+    p_gate.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_gate.set_defaults(func=cmd_release_gate)
 
     p_wake = sub.add_parser("wakeup", help="Warm up Antigravity 5h rolling quota window")
     p_wake.set_defaults(func=cmd_wakeup)
