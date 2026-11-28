@@ -65,6 +65,22 @@ def send_notification(secrets: RuntimeSecrets, title: str, body: str) -> tuple[b
     return False, "未找到 apprise CLI，请安装 `uv tool install apprise`"
 
 
+EVENT_TITLES = {
+    "PLAN_READY": "编排计划就绪",
+    "ROUTE_ASSIGNED": "已派发 Agent",
+    "VERIFY_FAILED": "独立校验失败",
+    "ROI_REPORT": "月度 ROI 报告",
+}
+
+
+def notify_event(secrets: RuntimeSecrets, event: str, body: str) -> bool:
+    """Send a known event through the configured passive notification channels."""
+    if not secrets.notify_enabled:
+        return False
+    ok, _ = send_notification(secrets, f"QuotaPilot · {EVENT_TITLES[event]} [{event}]", body)
+    return ok
+
+
 def send_test_message(secrets: RuntimeSecrets) -> tuple[bool, str]:
     """Send a connectivity smoke-test notification."""
     return send_notification(
