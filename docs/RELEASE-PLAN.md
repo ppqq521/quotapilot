@@ -8,7 +8,7 @@
 
 - W1 完成：`14f5bbb`（计划/审核）、`dae9d8e`（版本、CI、状态同步、W1 边界核查）
 - W2/W3 完成：`execute_sandbox()` / `make_sandbox_runner()` / `FLEET_SANDBOX_IMAGE` + `FLEET_SANDBOX_PASEO_HOST` 双闸门；verifier 沙箱 runner；固定 SHA 审批；跨进程领取；kill 全量对账；预算预留与实耗回写（提交 `86146d5` 至 `877fc25`）
-- W4 进行中：`/metrics` 新增 running_runs / unconfirmed_stops / active_run_claims / budget_* 指标并已在 loopback 实测；修正通知配置路径；新增 `deploy/prometheus.yml` 与 `deploy/alerts.yml`；CI 增加 coverage（当前 69%）与 compileall。128 项全绿。**通知通道与真实 Prometheus 抓取仍需部署侧实测，GA 仍为 No-Go**
+- W4 完成（本地验证）：`/metrics` 新指标已 loopback 实测；通知链路用 `json://` sink 端到端实测成功（见 `docs/RELEASE-SMOKE.md`）；`deploy/prometheus.yml` / `deploy/alerts.yml` 已添加；CI 增加 notify-smoke job。真实 Prometheus/外部通知仍待部署侧。
 - W5 起步：CI 覆盖 `release/**`；coverage 门槛暂设 65%（核心模块 80% 目标未达成）；`build` job 构建 sdist/wheel、校验元数据并上传 artifact；本地已用 wheel 在临时 venv 干净安装验证（见 `docs/RELEASE-ARTIFACTS.md`）
 - W5 新增：`pro sandbox` 预检命令，检查 sandbox image、Docker、非本地 Paseo endpoint 与 JSON 可达性；当前本机实测正确返回 BLOCKED（缺 image/host/docker）
 
