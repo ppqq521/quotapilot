@@ -148,6 +148,17 @@ pro value
 2. 多节点依赖
 3. 失败与停机恢复
 
+## 9.1 使用 Magpie 免费模型测试（不消耗 Codex 额度）
+
+```bash
+export FLEET_PROFILE_MAP='analysis=pi/magpie/opencode-go/hy4-flash-free,test=pi/magpie/opencode-go/hy4-flash-free,review=pi/magpie/opencode-go/hy4-flash-free,implement=pi/magpie/opencode-go/hy4-flash-free'
+export FLEET_ROUTER_EXCLUDE_PROVIDERS='codex,claude,antigravity'
+pro plan "<goal>" --json
+pro dispatch --plan-file <plan-file> --dry-run
+```
+
+确认计划中的 `provider` 为 `pi`、`model` 为 `magpie/opencode-go/hy4-flash-free`，并且 `LastUsage.CostUsd` 为 0。
+
 ## 10. Kill 演练
 
 ```bash

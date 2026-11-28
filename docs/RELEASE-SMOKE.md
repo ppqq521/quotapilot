@@ -52,3 +52,21 @@ quotapilot_budget_actual_usd 0.0
 - 真实 Prometheus 抓取与告警触发
 - macOS/Linux 干净机器安装与升级/卸载演练
 - 3 个真实项目 `assisted` 灰度
+
+## 6. Magpie 免费模型冒烟测试
+
+按要求不使用 Codex 额度，使用 Paseo `pi` provider 的 Magpie 免费模型：
+
+- Provider: `pi`
+- Model: `magpie/opencode-go/hy4-flash-free`
+- Agent ID: `551662ad-13b8-40dc-ad13-cf4ed5ecc018`
+- Usage: Input 3624 / Output 16 / Cost `$0`
+- 输出：`OK`
+
+另外在 Windows 侧 Paseo 也用同一免费模型完成一次冒烟：
+
+- Agent ID: `8fac64f8-af10-476d-9642-f736bf2afcd6`
+- Cost: `$0`
+- 模型：`magpie/opencode-go/hy4-flash-free`
+
+结论：Magpie 免费模型可用于测试，未消耗 Codex 额度。

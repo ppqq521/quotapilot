@@ -16,6 +16,7 @@
 - W5 新增：`docs/RELEASE-RUNBOOK.md` 与 `deploy/sandbox-image.Dockerfile`，覆盖容器化 Paseo、沙箱镜像、通知、Prometheus、干净安装、Alpha 灰度、kill/rollback 演练
 - 审计：`docs/RELEASE-AUDIT.md` 汇总本地证据与外部阻塞；当前本地 release gate 只差 `sandbox_preflight`
 - Linux 验证：WSL Ubuntu 24.04 上 Docker 29.1.3、`quotapilot-sandbox:1.0` 与容器化 Paseo 0.18.0 已跑通，`pro sandbox --json` 全绿；Linux release gate 达到 **GO**；见 `docs/RELEASE-LINUX-VERIFICATION.md`
+- Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free` 在 Mac 与 Windows Paseo 均完成冒烟，CostUsd 0；见 `docs/RELEASE-SMOKE.md`
 
 ---
 
