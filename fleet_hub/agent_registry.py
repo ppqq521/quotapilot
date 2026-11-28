@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from .config import RuntimeSecrets, resolve_tool_bin, wrap_cmd
+from .config import RuntimeSecrets, load_secrets, resolve_tool_bin, scrub_env, wrap_cmd
 from .taskgraph import TASK_TYPES
 
 Runner = Callable[[list[str]], Any]
@@ -98,6 +98,7 @@ class PaseoCatalog:
     profiles: list[dict[str, Any]] = field(default_factory=list)
     source: str = "paseo"
     warnings: list[str] = field(default_factory=list)
+    hosts: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -465,7 +466,14 @@ def build_capability_matrix(
 # Paseo catalog loading
 # ---------------------------------------------------------------------------
 
-def _default_runner(paseo_bin: Path | None, timeout: float) -> Runner:
+def _default_runner(paseo_bin: Path | None, timeout: float, proxy: str) -> Runner:
+    env = scrub_env(os.environ)
+    if proxy:
+        for key in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+            env[key] = proxy
+        bypass = ",".join(filter(None, (env.get("NO_PROXY") or env.get("no_proxy"), "localhost", "127.0.0.1", "::1")))
+        env["NO_PROXY"] = env["no_proxy"] = bypass
+
     def run(args: list[str]) -> Any:
         binary = str(paseo_bin) if paseo_bin else "paseo"
         try:
@@ -474,6 +482,7 @@ def _default_runner(paseo_bin: Path | None, timeout: float) -> Runner:
                 capture_output=True,
                 text=True,
                 timeout=timeout,
+                env=env,
             )
         except (subprocess.SubprocessError, OSError):
             return None
@@ -547,11 +556,14 @@ def load_paseo_catalog(
     profiles: list[dict[str, Any]] | None = None,
     use_cache: bool = True,
     timeout: float = 6.0,
+    host: str | None = None,
 ) -> PaseoCatalog:
     """Load providers/models/profiles from Paseo, falling back to built-in priors."""
-    del secrets  # reserved for host/pairing selection in a later phase
+    proxy = (secrets or load_secrets()).fleet_proxy
+    cache_key = (host, paseo_bin, proxy, os.environ.get("PASEO_HOST"))
 
-    if runner is None and use_cache:
+    use_cache = use_cache and runner is None and profiles is None
+    if use_cache and _CATALOG_CACHE.get("key") == cache_key:
         cached = _CATALOG_CACHE.get("catalog")
         if isinstance(cached, PaseoCatalog) and (time.time() - float(_CATALOG_CACHE.get("ts") or 0.0)) < CATALOG_TTL_SEC:
             return cached
@@ -563,18 +575,25 @@ def load_paseo_catalog(
     if runner is None and not binary_ok:
         warnings = ["未找到 paseo CLI，使用内置能力先验（offline fallback）。"]
         catalog = fallback_catalog(warnings=warnings)
-        _CATALOG_CACHE.update({"ts": time.time(), "catalog": catalog})
         return catalog
 
-    run = runner or _default_runner(binary, timeout)
+    invoke = runner or _default_runner(binary, timeout, proxy)
+
+    def run(args: list[str]) -> Any:
+        return invoke([*args, "--host", host] if host else args)
+
     warnings: list[str] = []
 
+    hosts = [
+        {key: item[key] for key in ("registrationId", "serverId", "label", "enabled", "status") if key in item}
+        for item in _as_list(run(["host", "ls", "--json"]), "hosts")
+    ]
     providers_payload = run(["provider", "ls", "--json"])
     providers = _as_list(providers_payload, "providers")
     if not providers:
         warnings.append("paseo provider ls 无返回，使用内置能力先验。")
         catalog = fallback_catalog(warnings=warnings)
-        _CATALOG_CACHE.update({"ts": time.time(), "catalog": catalog})
+        catalog.hosts = hosts
         return catalog
 
     models: dict[str, list[dict[str, Any]]] = {}
@@ -590,7 +609,7 @@ def load_paseo_catalog(
             warnings.append(f"paseo provider models {pid} 无返回，使用该 provider 的默认先验。")
         models[pid] = provider_models
 
-    profile_docs = profiles if profiles is not None else _load_profile_documents()
+    profile_docs = profiles if profiles is not None else ([] if host else _load_profile_documents())
     if not profile_docs:
         warnings.append("未发现 Paseo profiles/When-to-use notes；能力矩阵仅用模型先验。")
 
@@ -605,7 +624,9 @@ def load_paseo_catalog(
         warnings.append("paseo 返回的 provider 均不可用，使用内置能力先验。")
         catalog = fallback_catalog(warnings=warnings)
 
-    _CATALOG_CACHE.update({"ts": time.time(), "catalog": catalog})
+    catalog.hosts = hosts
+    if use_cache:
+        _CATALOG_CACHE.update({"ts": time.time(), "catalog": catalog, "key": cache_key})
     return catalog
 
 
