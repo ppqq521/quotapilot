@@ -180,15 +180,18 @@ class ExecutorError(RuntimeError):
 class PaseoClient:
     """Thin ``paseo`` CLI wrapper.  Tests inject a fake with the same three methods."""
 
-    def __init__(self, binary: Path | None = None, keep_env: str = "", timeout: float = 120.0) -> None:
+    def __init__(self, binary: Path | None = None, keep_env: str = "", timeout: float = 120.0,
+                 host: str = "") -> None:
         self.binary = binary or resolve_tool_bin("paseo")
         self.keep_env = [k for k in keep_env.replace(";", ",").split(",") if k.strip()]
         self.timeout = timeout
+        self.host = str(host or "").strip()
 
     def _exec(self, args: list[str], cwd: str | None = None) -> str:
         if self.binary is None:
             raise ExecutorError("未找到 paseo CLI（请先安装并启动 paseo daemon）")
-        cmd = wrap_cmd([str(self.binary), *args])
+        full_args = ([f"--host={self.host}"] if self.host else []) + list(args)
+        cmd = wrap_cmd([str(self.binary), *full_args])
         try:
             proc = subprocess.run(
                 cmd,
@@ -434,6 +437,8 @@ def real_run_blockers(secrets: RuntimeSecrets, db: Any = None) -> list[str]:
         out.append("FLEET_EXECUTOR_DRY_RUN=1（默认干跑；真跑需显式设为 0）")
     if getattr(secrets, "sandbox_required", True) and not getattr(secrets, "sandbox_image", ""):
         out.append("FLEET_SANDBOX_IMAGE 未配置（真跑必须指定受控沙箱镜像）")
+    if getattr(secrets, "sandbox_required", True) and not getattr(secrets, "sandbox_paseo_host", ""):
+        out.append("FLEET_SANDBOX_PASEO_HOST 未配置（真跑必须指向已容器化的 Paseo daemon）")
     if kill_engaged(db, secrets):
         out.append("kill 开关已开启（先 release）")
     return out
@@ -719,7 +724,7 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
             run = get_run(db, run_id)
             if run is None or run["status"] != "running":
                 return run
-            client = client or PaseoClient(keep_env=secrets.executor_keep_env)
+            client = client or PaseoClient(keep_env=secrets.executor_keep_env, host=getattr(secrets, "sandbox_paseo_host", ""))
             for nid, node in run["nodes"].items():
                 if node["state"] == "running":
                     try:
@@ -817,6 +822,7 @@ def dispatch(
         "human_merge_required": True,
         "sandbox_required": bool(getattr(secrets, "sandbox_required", True)),
         "sandbox_image": getattr(secrets, "sandbox_image", ""),
+        "sandbox_paseo_host": getattr(secrets, "sandbox_paseo_host", ""),
     }
     if dry_run:
         result["message"] = (f"干跑：将向 Paseo 发出 {len(calls)} 次 create_agent（未创建任何 agent）；"
@@ -865,7 +871,7 @@ def dispatch(
             with db._connect() as conn:
                 conn.execute("UPDATE fleet_schedules SET run_id = ? WHERE name = ?", (run_id, schedule_name))
     db.add_event(run_id, "EXEC_RUN_START", f"{goal[:120]} | nodes={len(nodes)} | caps={caps}")
-    client = client or PaseoClient(keep_env=secrets.executor_keep_env)
+    client = client or PaseoClient(keep_env=secrets.executor_keep_env, host=getattr(secrets, "sandbox_paseo_host", ""))
     deadline = time.monotonic() + wait_timeout
     while True:
         run = advance_run(db, run_id, secrets=secrets, client=client, ai_hub=ai_hub, verify_runner=verify_runner)
@@ -891,7 +897,7 @@ def engage_kill(db: Any, *, client: Any = None, secrets: RuntimeSecrets | None =
         stopped: list[str] = []
         errors: list[str] = []
         unconfirmed: list[str] = []
-        client = client or PaseoClient(keep_env=secrets.executor_keep_env)
+        client = client or PaseoClient(keep_env=secrets.executor_keep_env, host=getattr(secrets, "sandbox_paseo_host", ""))
         for run in all_runs(db):
             if run["status"] not in ("running", "killed_pending_stop"):
                 continue

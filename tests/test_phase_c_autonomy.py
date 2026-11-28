@@ -102,7 +102,7 @@ class TestPhaseC(unittest.TestCase):
         client.create.return_value = {"id": "agent-1", "cwd": ""}
         options = dict(
             secrets=RuntimeSecrets(router_enabled=True, autopilot_level="assisted", executor_dry_run=False,
-                                   sandbox_image="python:3.11"),
+                                   sandbox_image="python:3.11", sandbox_paseo_host="sandbox:6779"),
             ai_hub=self.path, dry_run=False, client=client,
         )
         telemetry.return_value = {"pools": [{"pool": "agy_claude_5h", "pct": 10}]}

@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from fleet_hub import executor as ex
 from fleet_hub import verifier as vf
@@ -94,6 +95,7 @@ class TestExecutorDryRun(unittest.TestCase):
         self.assertIn("FLEET_ROUTER_ENABLED", joined)
         self.assertIn("EXECUTOR_DRY_RUN", joined)
         self.assertIn("FLEET_SANDBOX_IMAGE", joined)
+        self.assertIn("FLEET_SANDBOX_PASEO_HOST", joined)
 
     def test_cross_process_run_claim_is_exclusive_and_expires(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -106,6 +108,17 @@ class TestExecutorDryRun(unittest.TestCase):
             ex._release_claim(db, "run-1", "owner-b")
             db.set_meta("exec_claim:run-1", json.dumps({"owner": "stale", "ts": time.time() - 120}))
             self.assertTrue(ex._claim_run(db, "run-1", "owner-c"))
+
+    def test_paseo_client_targets_configured_sandbox_host(self) -> None:
+        with mock.patch("fleet_hub.executor.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = "{}"
+            run.return_value.stderr = ""
+            client = ex.PaseoClient(binary=Path("/bin/paseo"), host="sandbox:6779")
+            client._exec(["status"])
+            cmd = run.call_args.args[0]
+            self.assertIn("--host=sandbox:6779", cmd)
+            self.assertIn("status", cmd)
 
     def test_budget_reservation_is_atomic_and_records_actual(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -218,6 +218,7 @@ class RuntimeSecrets:
     # v1.0 GA: real runs require an explicit enforced sandbox image.
     sandbox_required: bool = True
     sandbox_image: str = ""
+    sandbox_paseo_host: str = ""
     sandbox_allowed_domains: str = ""
     sandbox_allowed_mcp: str = ""
     sandbox_allowed_plugins: str = ""
@@ -358,6 +359,7 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         executor_max_agents=max(1, _int("FLEET_EXECUTOR_MAX_AGENTS", 8)),
         sandbox_required=_bool("FLEET_SANDBOX_REQUIRED", True),
         sandbox_image=_get("FLEET_SANDBOX_IMAGE"),
+        sandbox_paseo_host=_get("FLEET_SANDBOX_PASEO_HOST"),
         sandbox_allowed_domains=_get("FLEET_SANDBOX_ALLOWED_DOMAINS"),
         sandbox_allowed_mcp=_get("FLEET_SANDBOX_ALLOWED_MCP"),
         sandbox_allowed_plugins=_get("FLEET_SANDBOX_ALLOWED_PLUGINS"),
