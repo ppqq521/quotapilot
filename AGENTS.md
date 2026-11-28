@@ -8,7 +8,8 @@
 ## 当前状态（务必先读）
 - **Part A 品牌化已完成**：显示名 `QuotaPilot`；技术标识保持不变（`fleet_hub` 包、`FLEET_*` 环境变量、`pro`/`fleet` CLI、`~/.config/pro-maximizer`、`FleetDB`）。
 - **Phase 0 深度调研已完成**：`fleet_hub/deep_research/`（gpt-researcher，懒加载）+ `pro research "<query>"` + `POST /api/research` + `research_reports` 表。
-- 单测：**30 项全绿**（`python -m unittest discover -s tests -v`）。
+- **Phase A（建议式路由）已在分支 `phase-a-router` 完成**：`pro plan "<goal>" [--json]` · `POST/GET /api/plan` · 驾驶舱「自动编排预览」；只出计划，不执行（`executed=false`）。
+- 单测：**94 项全绿**（`python -m unittest discover -s tests -v`；含 `tests/test_phase_a_router.py`）。
 
 ## 运行 / 测试
 ```bash

@@ -15,6 +15,7 @@
 - Worktree≠沙箱：高自治跑 Docker/E2B/microVM；禁全通网络（阻 `169.254.0.0/16`）；MCP 白名单；三道人审（规格/交叉评审/合并权留人）。
 
 ## Phase A — 建议式路由（先做，不执行）
+> **状态：已在分支 `phase-a-router` 实现（待人类审阅合并）**：`intake/taskgraph/agent_registry/router/planner` + `POST/GET /api/plan` + 驾驶舱「自动编排预览」+ `pro plan`；单测见 `tests/test_phase_a_router.py`。Phase A 恒为 `suggest`，响应里 `executed=false`；`FLEET_PROFILE_MAP` 形如 `implement=claude/claude-sonnet-5-5`（按任务类型的软偏好，硬约束仍优先）。
 新增模块：
 - `fleet_hub/intake.py`：目标→结构化需求（读 INBOX / `pro plan "<goal>"`）。
 - `fleet_hub/taskgraph.py`：拆为 DAG（节点含 `type/难度/依赖/验收命令/可改文件白名单`），环检测。

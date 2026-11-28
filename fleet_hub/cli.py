@@ -198,6 +198,95 @@ def cmd_gcp_login(_args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _fmt_plan_text(plan: dict) -> str:
+    lines: list[str] = []
+    lines.append(f"目标        : {plan.get('goal', '')}")
+    intake = plan.get("intake") or {}
+    if intake:
+        lines.append(f"类型 / 风险 : {intake.get('task_kind', '')} / {intake.get('risk', '')}")
+    lines.append("模式        : 仅建议（suggest）— 不执行，不派发任何 Agent；合并 main 须人类审批")
+    lines.append(f"能力来源    : {plan.get('capability_source', '')}")
+    lines.append("")
+    waves = plan.get("waves") or []
+    wave_of = {nid: i + 1 for i, w in enumerate(waves) for nid in w}
+    for a in plan.get("assignments") or []:
+        who = f"{a.get('provider')}/{a.get('model')}" if a.get("provider") else "(未分配)"
+        deps = ",".join(a.get("depends_on") or []) or "-"
+        lines.append(
+            f"[W{wave_of.get(a.get('node_id'), '?')}] {a.get('node_id'):<16s} {a.get('type'):<15s} -> {who:<36s} "
+            f"{a.get('mode', '')}/{a.get('thinking', '')}  RealCost ${a.get('real_cost_usd', 0):.4f}  deps={deps}"
+        )
+        if a.get("why_zh"):
+            lines.append(f"      为什么: {a['why_zh']}")
+    lines.append("")
+    budget = plan.get("budget") or {}
+    pct = budget.get("pct_used")
+    cap = budget.get("cap_usd")
+    lines.append(
+        f"RealCost 合计 ${plan.get('est_cost', 0):.4f} · 预计现金 ${plan.get('est_cash_usd', 0):.4f} · "
+        f"影子成本 ${plan.get('est_cost_shadow', 0):.4f}"
+        + (f" · 预算 ${cap:.2f}（已用 {pct}%）" if cap is not None and pct is not None else "")
+    )
+    for w in plan.get("warnings") or []:
+        lines.append(f"  ! {w}")
+    if plan.get("unassigned"):
+        lines.append(f"  未分配节点: {', '.join(plan['unassigned'])}")
+    lines.append(plan.get("message", ""))
+    return "\n".join(lines)
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    """Advisory orchestration plan (Phase A): never executes anything."""
+    from fleet_hub.planner import build_plan, persist_plan
+
+    goal = (args.goal or "").strip()
+    graph_override = None
+    if args.graph:
+        try:
+            graph_override = json.loads(Path(args.graph).expanduser().read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"无法读取 --graph 文件：{exc}", file=sys.stderr)
+            return 2
+    overrides: dict[str, str] = {}
+    for item in args.override or []:
+        if "=" not in item or "/" not in item.split("=", 1)[1]:
+            print(f"--override 格式应为 node=provider/model，收到：{item}", file=sys.stderr)
+            return 2
+        node_id, target = item.split("=", 1)
+        overrides[node_id.strip()] = target.strip()
+    if not goal and not graph_override:
+        print("目标不能为空：pro plan \"<goal>\" [--json]", file=sys.stderr)
+        return 2
+
+    ai_hub = detect_ai_hub()
+    db = FleetDB()
+    try:
+        res = build_plan(
+            goal=goal,
+            project=args.project or "",
+            db=db,
+            ai_hub=ai_hub,
+            secrets=load_secrets(),
+            pools=[] if args.offline else None,
+            max_nodes=max(1, min(20, args.max_nodes)),
+            graph_override=graph_override,
+            model_overrides=overrides or None,
+            cost_cap_usd=args.budget,
+            per_task_cap_usd=args.per_task_budget,
+        )
+    except ValueError as exc:
+        print(f"规划失败：{exc}", file=sys.stderr)
+        return 2
+    payload = res.to_dict()
+    if res.ok and not args.no_save:
+        persist_plan(db, res)
+    if getattr(args, "json", False):
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        print(_fmt_plan_text(payload))
+    return 0 if res.ok else 1
+
+
 def cmd_research(args: argparse.Namespace) -> int:
     from fleet_hub.deep_research import run_research
 
@@ -352,6 +441,19 @@ def main() -> int:
     p_res.add_argument("--out", default="")
     p_res.add_argument("--json", action="store_true")
     p_res.set_defaults(func=cmd_research)
+
+    p_plan = sub.add_parser("plan", help="Advisory orchestration preview: goal -> DAG -> agent routing + cost (suggest only, never executes)")
+    p_plan.add_argument("goal", nargs="?", default="")
+    p_plan.add_argument("--project", default="")
+    p_plan.add_argument("--budget", type=float, default=None, help="Total cash budget cap in USD")
+    p_plan.add_argument("--per-task-budget", type=float, default=None, dest="per_task_budget", help="Per-node cash cap in USD")
+    p_plan.add_argument("--max-nodes", type=int, default=6, dest="max_nodes")
+    p_plan.add_argument("--graph", default="", help="Path to an edited DAG JSON (as returned in `dag`) to re-route")
+    p_plan.add_argument("--override", action="append", default=[], help="Pin a node: node_id=provider/model (repeatable)")
+    p_plan.add_argument("--offline", action="store_true", help="Skip live quota telemetry")
+    p_plan.add_argument("--no-save", action="store_true", dest="no_save", help="Do not persist the plan for the cockpit")
+    p_plan.add_argument("--json", action="store_true")
+    p_plan.set_defaults(func=cmd_plan)
 
     p_maus = sub.add_parser("maus", help="Manage optional OpenMausBot service, team injection, and pairing")
     p_maus.add_argument("action", choices=["install", "status", "restart", "uninstall", "apply-team", "pair"])

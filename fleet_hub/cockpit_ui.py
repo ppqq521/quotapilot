@@ -97,6 +97,35 @@ STRINGS: dict[str, dict[str, str]] = {
         "star_dismiss": "暂不",
         "star_thanks_title": "感谢你的 Star 支持！🎉",
         "star_thanks_desc": "祝你每天榨干双 5h 池与全部 Ultra 算力额度！",
+        "sec_plan": "自动编排预览 (Plan Preview · 仅建议，不执行)",
+        "plan_hint": "输入一句话目标 → DAG 拆解 → 按 能力×额度×RealCost 路由。只出计划，不会派发任何 Agent；合并 main 权永远留给人。",
+        "plan_goal_ph": "例如：为 /api/plan 增加限流并补齐单测",
+        "plan_budget": "总预算 USD（可选）",
+        "plan_per_task": "单节点上限 USD（可选）",
+        "plan_btn": "生成编排预览",
+        "plan_recalc": "按改派重新估算",
+        "plan_empty": "尚无编排预览。输入目标后点击「生成编排预览」。",
+        "plan_th_node": "节点",
+        "plan_th_type": "类型/难度",
+        "plan_th_wave": "波次",
+        "plan_th_agent": "分配（可改派）",
+        "plan_th_pool": "算力池 / 模式",
+        "plan_th_cost": "RealCost / 现金",
+        "plan_th_why": "为什么选它",
+        "plan_pill_cost": "RealCost 合计",
+        "plan_pill_cash": "预计现金",
+        "plan_pill_budget": "预算占用",
+        "plan_pill_nodes": "节点",
+        "plan_pill_nocap": "无上限",
+        "plan_tag_suggest": "仅计划 · 不执行",
+        "plan_tag_approval": "需人工审批",
+        "plan_tag_manual": "人工改派",
+        "plan_tag_fallback": "内置先验",
+        "plan_unassigned": "未分配节点",
+        "plan_deps": "依赖",
+        "plan_acceptance": "验收",
+        "plan_files": "可改文件",
+        "plan_alt": "备选",
     },
     "en": {
         "page_title": "QuotaPilot · Telemetry & Governance Cockpit",
@@ -184,6 +213,35 @@ STRINGS: dict[str, dict[str, str]] = {
         "star_dismiss": "Dismiss",
         "star_thanks_title": "Thanks for the star! 🎉",
         "star_thanks_desc": "It really helps QuotaPilot grow.",
+        "sec_plan": "Auto-Orchestration Preview (suggest only · no execution)",
+        "plan_hint": "One-line goal → DAG → routing by capability × quota × RealCost. Plans only; no agent is dispatched and merging to main always stays with a human.",
+        "plan_goal_ph": "e.g. Add rate limiting to /api/plan and cover it with unit tests",
+        "plan_budget": "Total budget USD (optional)",
+        "plan_per_task": "Per-node cap USD (optional)",
+        "plan_btn": "Generate preview",
+        "plan_recalc": "Re-estimate with overrides",
+        "plan_empty": "No plan preview yet. Enter a goal and click Generate preview.",
+        "plan_th_node": "Node",
+        "plan_th_type": "Type / difficulty",
+        "plan_th_wave": "Wave",
+        "plan_th_agent": "Assignment (overridable)",
+        "plan_th_pool": "Pool / mode",
+        "plan_th_cost": "RealCost / cash",
+        "plan_th_why": "Why this agent",
+        "plan_pill_cost": "Total RealCost",
+        "plan_pill_cash": "Projected cash",
+        "plan_pill_budget": "Budget used",
+        "plan_pill_nodes": "Nodes",
+        "plan_pill_nocap": "no cap",
+        "plan_tag_suggest": "Plan only · not executed",
+        "plan_tag_approval": "Human approval required",
+        "plan_tag_manual": "Manual override",
+        "plan_tag_fallback": "Built-in priors",
+        "plan_unassigned": "Unassigned nodes",
+        "plan_deps": "Depends on",
+        "plan_acceptance": "Acceptance",
+        "plan_files": "Writable files",
+        "plan_alt": "Alternatives",
     },
 }
 
@@ -235,6 +293,205 @@ def _pick_lang(item: dict[str, Any], key: str, is_en: bool) -> str:
     return str(item.get(key) or "")
 
 
+_PLAN_CSS = """
+  .plan-hint { color:var(--muted); font-size:13px; margin:0 0 10px; }
+  .plan-form { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; margin-bottom:12px; }
+  .plan-form textarea { flex:1 1 360px; min-height:44px; padding:8px 10px; border-radius:10px; border:1px solid var(--line-strong); background:var(--bg-elev); color:var(--ink); font:inherit; resize:vertical; }
+  .plan-form input[type=number] { width:150px; }
+  .plan-pills { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .plan-warn { margin:6px 0; padding:8px 12px; border-radius:10px; background:var(--warn-bg); color:var(--warn-ink); font-size:12.5px; }
+  .plan-warn ul { margin:4px 0 0 18px; padding:0; }
+  .plan-table td, .plan-table th { vertical-align:top; }
+  .plan-table select.plan-model { max-width:260px; padding:4px 6px; border-radius:8px; border:1px solid var(--line-strong); background:var(--bg-elev); color:var(--ink); font:inherit; font-size:12.5px; }
+  .plan-sub { color:var(--muted); font-size:11.5px; margin-top:3px; }
+  .plan-why summary { cursor:pointer; color:var(--info-ink); font-size:12.5px; }
+  .plan-why div { font-size:12px; color:var(--ink-soft); margin-top:4px; max-width:420px; }
+  .plan-bad { color:var(--danger-ink); }
+"""
+
+_PLAN_JS = """
+async function postPlan(payload, btn) {
+  recordStarEngagement();
+  const origText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '\\u23f3 ...'; }
+  try {
+    payload.csrf = CSRF_TOKEN;
+    const resp = await fetch('/api/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json().catch(() => ({ ok: false, message: resp.statusText }));
+    const msgText = data.message || data.error || (data.ok ? 'Done' : 'Error');
+    showToast(msgText, !!data.ok);
+    if (data.ok) {
+      try { sessionStorage.setItem('fleet_flash', JSON.stringify({ text: msgText, ok: true })); } catch (e) {}
+      setTimeout(() => { window.location.reload(); }, 300);
+    } else if (btn) {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  } catch (err) {
+    showToast(String(err), false);
+    if (btn) { btn.disabled = false; btn.textContent = origText; }
+  }
+}
+function submitPlan(ev) {
+  ev.preventDefault();
+  const f = document.getElementById('planForm');
+  const payload = {};
+  new FormData(f).forEach((v, k) => { if (k !== 'csrf') payload[k] = v; });
+  postPlan(payload, f.querySelector('button[type="submit"]'));
+  return false;
+}
+function recalcPlan(btn) {
+  const node = document.getElementById('planData');
+  if (!node) return;
+  let d = {};
+  try { d = JSON.parse(node.textContent); } catch (e) { return; }
+  const overrides = {};
+  document.querySelectorAll('select.plan-model').forEach((s) => {
+    if (s.value && (s.value !== s.dataset.cur || s.dataset.manual === '1')) overrides[s.dataset.node] = s.value;
+  });
+  const f = document.getElementById('planForm');
+  const fd = new FormData(f);
+  postPlan({
+    goal: d.goal || '',
+    project: d.project || '',
+    graph: d.dag,
+    overrides: overrides,
+    budget: fd.get('budget') || '',
+    per_task_budget: fd.get('per_task_budget') || '',
+  }, btn);
+}
+"""
+
+
+def _fmt_usd(value: Any) -> str:
+    try:
+        return f"${float(value):.4f}"
+    except (TypeError, ValueError):
+        return "$0.0000"
+
+
+def render_plan_section(plan: dict[str, Any] | None, t: dict[str, str], is_en: bool = False) -> str:
+    """Render the 'auto orchestration preview' panel (advisory only; never executes)."""
+    # CSRF is attached by the page JS (CSRF_TOKEN), so no hidden input is needed here.
+    e = html.escape
+    form = f"""
+    <form id="planForm" class="plan-form" onsubmit="return submitPlan(event)">
+      <textarea name="goal" rows="2" maxlength="4000" placeholder="{e(t['plan_goal_ph'])}" required></textarea>
+      <input type="number" name="budget" step="0.01" min="0" placeholder="{e(t['plan_budget'])}" title="{e(t['plan_budget'])}" />
+      <input type="number" name="per_task_budget" step="0.01" min="0" placeholder="{e(t['plan_per_task'])}" title="{e(t['plan_per_task'])}" />
+      <button class="btn primary" type="submit">🧭 {e(t['plan_btn'])}</button>
+    </form>"""
+    body = ""
+    count = 0
+    if not plan or not isinstance(plan.get("assignments"), list):
+        body = f'<div class="clear-strip"><span>{e(t["plan_empty"])}</span></div>'
+    else:
+        assigns = [a for a in plan["assignments"] if isinstance(a, dict)]
+        count = len(assigns)
+        wave_of: dict[str, int] = {}
+        for idx, wave in enumerate(plan.get("waves") or []):
+            for nid in wave:
+                wave_of[str(nid)] = idx + 1
+        budget = plan.get("budget") if isinstance(plan.get("budget"), dict) else {}
+        pct = budget.get("pct_used")
+        pct_text = f"{pct:.1f}%" if isinstance(pct, (int, float)) else t["plan_pill_nocap"]
+        pills = [
+            f'<span class="pill">{e(t["plan_pill_nodes"])}: {count}</span>',
+            f'<span class="pill">{e(t["plan_pill_cost"])}: {_fmt_usd(plan.get("est_cost"))}</span>',
+            f'<span class="pill">{e(t["plan_pill_cash"])}: {_fmt_usd(plan.get("est_cash_usd"))}</span>',
+            f'<span class="pill">{e(t["plan_pill_budget"])}: {e(pct_text)}</span>',
+            f'<span class="source-badge muted">{e(t["plan_tag_suggest"])}</span>',
+        ]
+        if plan.get("human_approval_required"):
+            pills.append(f'<span class="source-badge warn">{e(t["plan_tag_approval"])}</span>')
+        if plan.get("capability_source") == "fallback":
+            pills.append(f'<span class="source-badge muted">{e(t["plan_tag_fallback"])}</span>')
+        warns = [str(w) for w in (plan.get("warnings") or [])][:12]
+        warn_html = (
+            '<div class="plan-warn"><ul>' + "".join(f"<li>{e(w)}</li>" for w in warns) + "</ul></div>" if warns else ""
+        )
+        unassigned = [str(u) for u in (plan.get("unassigned") or [])]
+        if unassigned:
+            warn_html += f'<div class="plan-warn plan-bad">{e(t["plan_unassigned"])}: {e(", ".join(unassigned))}</div>'
+
+        rows: list[str] = []
+        why_key = "en" if is_en else "zh"
+        for a in assigns:
+            cur = f"{a.get('provider', '')}/{a.get('model', '')}" if a.get("provider") else ""
+            options: list[str] = []
+            seen: set[str] = set()
+            if cur:
+                options.append(f'<option value="{e(cur)}" selected>{e(cur)}</option>')
+                seen.add(cur)
+            for alt in a.get("alternatives") or []:
+                if not isinstance(alt, dict):
+                    continue
+                val = f"{alt.get('provider', '')}/{alt.get('model', '')}"
+                if val in seen or not alt.get("provider"):
+                    continue
+                seen.add(val)
+                options.append(
+                    f'<option value="{e(val)}">{e(val)} · {e(t["plan_alt"])} {_fmt_usd(alt.get("real_cost_usd"))}</option>'
+                )
+            select = (
+                f'<select class="plan-model" data-node="{e(str(a.get("node_id", "")))}" data-cur="{e(cur)}" '
+                f'data-manual="{"1" if a.get("manual_override") else "0"}">{"".join(options)}</select>'
+                if options
+                else '<span class="plan-bad">—</span>'
+            )
+            manual_tag = (
+                f' <span class="source-badge warn">{e(t["plan_tag_manual"])}</span>' if a.get("manual_override") else ""
+            )
+            why = a.get("why_en") if why_key == "en" else a.get("why_zh")
+            deps = ", ".join(str(d) for d in a.get("depends_on") or []) or "—"
+            files = ", ".join(str(f) for f in a.get("allowed_files") or []) or "—"
+            acc = "; ".join(str(x) for x in a.get("acceptance") or []) or "—"
+            rows.append(
+                "<tr>"
+                f'<td><strong>{e(str(a.get("node_id", "")))}</strong><div class="plan-sub">{e(str(a.get("title", "")))}</div>'
+                f'<div class="plan-sub">{e(t["plan_deps"])}: {e(deps)}</div></td>'
+                f'<td>{e(str(a.get("type", "")))} · {e(str(a.get("difficulty", "")))}</td>'
+                f'<td class="num">{wave_of.get(str(a.get("node_id", "")), "")}</td>'
+                f"<td>{select}{manual_tag}"
+                f'<div class="plan-sub">{e(str(a.get("harness", "")))}'
+                f'{(" · " + e(str(a.get("profile")))) if a.get("profile") else ""}</div></td>'
+                f'<td>{e(str(a.get("pool", "")))}<div class="plan-sub">{e(str(a.get("mode", "")))} · {e(str(a.get("thinking", "")))}</div></td>'
+                f'<td class="num">{_fmt_usd(a.get("real_cost_usd"))}<div class="plan-sub">{_fmt_usd(a.get("cash_cost_usd"))}</div></td>'
+                f'<td><details class="plan-why"><summary>{e(t["plan_th_why"])}</summary>'
+                f"<div>{e(str(why or ''))}</div>"
+                f'<div class="plan-sub">{e(t["plan_acceptance"])}: {e(acc)}</div>'
+                f'<div class="plan-sub">{e(t["plan_files"])}: {e(files)}</div></details></td>'
+                "</tr>"
+            )
+        data = json.dumps(
+            {"goal": plan.get("goal", ""), "project": plan.get("project", ""), "dag": plan.get("dag", {})},
+            ensure_ascii=False,
+        ).replace("<", "\\u003c")
+        body = f"""
+    <div class="plan-pills">{''.join(pills)}</div>
+    {warn_html}
+    <div class="table-wrap"><table class="plan-table"><thead><tr>
+      <th>{e(t['plan_th_node'])}</th><th>{e(t['plan_th_type'])}</th><th>{e(t['plan_th_wave'])}</th>
+      <th>{e(t['plan_th_agent'])}</th><th>{e(t['plan_th_pool'])}</th><th>{e(t['plan_th_cost'])}</th><th>{e(t['plan_th_why'])}</th>
+    </tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+    <div class="actions" style="margin-top:10px"><button class="btn" type="button" onclick="recalcPlan(this)">♻️ {e(t['plan_recalc'])}</button></div>
+    <script type="application/json" id="planData">{data}</script>"""
+    return f"""
+  <section class="section" id="planSection">
+    <div class="section-head">
+      <h2>🧭 {e(t['sec_plan'])} <span class="count-pill">{count}</span></h2>
+    </div>
+    <p class="plan-hint">{e(t['plan_hint'])}</p>
+    {form}
+    {body}
+  </section>
+"""
+
+
 def render_cockpit_page(
     *,
     runtime: RuntimeSecrets,
@@ -248,6 +505,7 @@ def render_cockpit_page(
     routing: dict[str, Any] | None = None,
     lens: dict[str, Any] | None = None,
     capabilities: dict[str, Any] | None = None,
+    plan: dict[str, Any] | None = None,
     msg: str = "",
     ok_flag: str = "",
     privacy: bool = False,
@@ -695,6 +953,8 @@ def render_cockpit_page(
         else "tgram://BOT_TOKEN/CHAT_ID"
     )
 
+    plan_section = render_plan_section(plan, t, is_en)
+
     return f"""<!doctype html>
 <html lang="{ 'en' if is_en else 'zh-CN' }" data-theme="dark">
 <head>
@@ -1022,6 +1282,7 @@ def render_cockpit_page(
   @media (max-width:720px) {{
     .star-prompt {{ top:14px; right:12px; left:12px; width:auto; }}
   }}
+{_PLAN_CSS}
 </style>
 </head>
 <body>
@@ -1064,6 +1325,7 @@ def render_cockpit_page(
 
   {banner_html}
   {routing_html}
+  {plan_section}
 
   <section class="section">
     <div class="section-head">
@@ -1298,6 +1560,7 @@ function copyModelId(text) {{
   recordStarEngagement();
   _writeClipboard(text, () => showToast(COPIED_LABEL + ': ' + text, true));
 }}
+{_PLAN_JS}
 document.querySelectorAll('form[data-async="1"]').forEach((form) => {{
   form.addEventListener('submit', async (ev) => {{
     ev.preventDefault();
