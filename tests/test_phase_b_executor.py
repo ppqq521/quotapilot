@@ -5,7 +5,9 @@ network calls are made.
 """
 from __future__ import annotations
 
+import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -92,6 +94,18 @@ class TestExecutorDryRun(unittest.TestCase):
         self.assertIn("FLEET_ROUTER_ENABLED", joined)
         self.assertIn("EXECUTOR_DRY_RUN", joined)
         self.assertIn("FLEET_SANDBOX_IMAGE", joined)
+
+    def test_cross_process_run_claim_is_exclusive_and_expires(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            db = FleetDB(Path(td) / "claim.sqlite")
+            self.assertTrue(ex._claim_run(db, "run-1", "owner-a"))
+            self.assertFalse(ex._claim_run(db, "run-1", "owner-b"))
+            self.assertTrue(ex._claim_run(db, "run-1", "owner-a"))
+            ex._release_claim(db, "run-1", "owner-a")
+            self.assertTrue(ex._claim_run(db, "run-1", "owner-b"))
+            ex._release_claim(db, "run-1", "owner-b")
+            db.set_meta("exec_claim:run-1", json.dumps({"owner": "stale", "ts": time.time() - 120}))
+            self.assertTrue(ex._claim_run(db, "run-1", "owner-c"))
 
     def test_kill_switch_blocks_and_releases(self):
         with tempfile.TemporaryDirectory() as td:

@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import threading
@@ -58,6 +59,7 @@ from fleet_hub.telemetry import (
     collect_cockpit_snapshot,
     invalidate_telemetry_cache,
 )
+from fleet_hub.worktree import approve_task
 
 
 class TestFleetHub(unittest.TestCase):
@@ -1523,6 +1525,65 @@ class TestFleetHub(unittest.TestCase):
             )
             self.assertIn("source-badge stale", html_stale)
             self.assertIn("23,374 积分可用", html_stale)
+
+    def test_approval_merges_verified_sha_only(self) -> None:
+        class FakeDB:
+            def __init__(self, task: dict[str, Any]) -> None:
+                self.task = task
+                self.events: list[tuple[Any, ...]] = []
+                self.updated: dict[str, Any] = {}
+
+            def get_task(self, task_id: str) -> dict[str, Any]:
+                return self.task
+
+            def add_event(self, *args: Any) -> None:
+                self.events.append(args)
+
+            def update_task_fields(self, task_id: str, **fields: Any) -> None:
+                self.updated.update(fields)
+
+        with tempfile.TemporaryDirectory(prefix="fleet-approval-") as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, check=True)
+            git("init", "-q", "-b", "main")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.com", "add", ".")
+            (repo / "base.txt").write_text("base\n", encoding="utf-8")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.com", "add", "base.txt")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "base")
+            git("checkout", "-q", "-b", "bot/task")
+            (repo / "feature.txt").write_text("feature\n", encoding="utf-8")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.com", "add", "feature.txt")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "feature")
+            sha = git("rev-parse", "HEAD").stdout.strip()
+            git("checkout", "-q", "main")
+
+            base_task: dict[str, Any] = {
+                "status": "AWAITING_APPROVAL",
+                "project_repo_path": str(repo),
+                "worktree_path": "",
+                "branch_name": "bot/task",
+                "head_sha": sha,
+                "project": "demo",
+            }
+            db = FakeDB(dict(base_task))
+            ok, msg = approve_task(db, Path(td), "task-1", actor="unit")
+            self.assertTrue(ok, msg)
+            self.assertEqual(db.updated.get("status"), "MERGED")
+            self.assertTrue(any("HUMAN_APPROVAL" in str(e) for e in db.events))
+            message = git("log", "-1", "--pretty=%B").stdout
+            self.assertIn(sha[:8], message)
+            self.assertNotIn("[skip ci]", message)
+
+            revised = FakeDB({**base_task, "status": "REVISE_REQUESTED"})
+            ok, msg = approve_task(revised, Path(td), "task-2")
+            self.assertFalse(ok)
+            self.assertIn("重新审批", msg)
+
+            missing_sha = FakeDB({**base_task, "head_sha": ""})
+            ok, msg = approve_task(missing_sha, Path(td), "task-3")
+            self.assertFalse(ok)
+            self.assertIn("SHA", msg)
 
 
 if __name__ == "__main__":

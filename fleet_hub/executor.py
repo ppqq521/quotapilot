@@ -66,6 +66,47 @@ def _csv(value: Any) -> list[str]:
     return [part.strip() for part in str(value or "").split(",") if part.strip()]
 
 
+def _claim_key(run_id: str) -> str:
+    return f"exec_claim:{run_id}"
+
+
+def _claim_run(db: Any, run_id: str, owner: str, ttl_sec: float = 60.0) -> bool:
+    """Atomically claim a run across processes; stale claims expire after TTL."""
+    key = _claim_key(run_id)
+    now = time.time()
+    with db._connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        try:
+            current = json.loads(row["value"]) if row else {}
+        except (TypeError, json.JSONDecodeError):
+            current = {}
+        current_owner = str(current.get("owner") or "")
+        current_ts = float(current.get("ts") or 0)
+        if current_owner and current_owner != owner and now - current_ts < ttl_sec:
+            return False
+        conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, json.dumps({"owner": owner, "ts": now})),
+        )
+    return True
+
+
+def _release_claim(db: Any, run_id: str, owner: str) -> None:
+    key = _claim_key(run_id)
+    with db._connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        if not row:
+            return
+        try:
+            current = json.loads(row["value"])
+        except (TypeError, json.JSONDecodeError):
+            current = {}
+        if str(current.get("owner") or "") == owner:
+            conn.execute("DELETE FROM meta WHERE key = ?", (key,))
+
+
 class ExecutorError(RuntimeError):
     """Raised for Paseo CLI failures during a real run."""
 
@@ -593,41 +634,50 @@ def advance_run(db: Any, run_id: str, *, secrets: RuntimeSecrets | None = None, 
     """One scheduler tick: finalize finished agents, launch ready nodes (concurrency-capped)."""
     secrets = secrets or load_secrets()
     notifications: list[tuple[str, str]] = []
-    with _LOCK:
-        run = get_run(db, run_id)
-        if run is None:
-            raise KeyError(run_id)
-        if run["status"] not in ("running",):
-            return run
-        client = client or PaseoClient(keep_env=secrets.executor_keep_env)
-        for nid, node in run["nodes"].items():
-            if node["state"] == "running":
-                try:
-                    st = client.status(node["agent_id"])
-                except ExecutorError:
-                    continue
-                if st.get("status") in FINISHED_STATUSES:
-                    _finalize(run, nid, st, db=db, secrets=secrets, ai_hub=ai_hub,
-                              verify_runner=verify_runner, notifications=notifications)
-        if kill_engaged(db, secrets):
-            run["status"] = "killed"
-        else:
-            running = sum(1 for n in run["nodes"].values() if n["state"] == "running")
+    owner = f"{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    run = get_run(db, run_id)
+    if run is None:
+        raise KeyError(run_id)
+    if run["status"] != "running":
+        return run
+    if not _claim_run(db, run_id, owner):
+        return run
+    try:
+        with _LOCK:
+            run = get_run(db, run_id)
+            if run is None or run["status"] != "running":
+                return run
+            client = client or PaseoClient(keep_env=secrets.executor_keep_env)
             for nid, node in run["nodes"].items():
-                if running >= max(1, secrets.max_concurrency):
-                    break
-                if node["state"] == "pending" and _ready(run, node):
-                    _launch(run, nid, client=client, db=db, secrets=secrets, notifications=notifications)
-                    running += node["state"] == "running"
-            for nid, node in run["nodes"].items():  # dependents of failed nodes can never run
-                if node["state"] == "pending" and any(run["nodes"][d]["state"] in ("failed", "killed") for d in node["depends_on"]):
-                    node.update(state="failed", note="upstream dependency failed")
-            states = {n["state"] for n in run["nodes"].values()}
-            if states <= {"delivered"}:
-                run["status"] = "done"
-            elif not states & {"pending", "running"}:
-                run["status"] = "failed"
-        save_run(db, run)
+                if node["state"] == "running":
+                    try:
+                        st = client.status(node["agent_id"])
+                    except ExecutorError:
+                        continue
+                    if st.get("status") in FINISHED_STATUSES:
+                        _finalize(run, nid, st, db=db, secrets=secrets, ai_hub=ai_hub,
+                                  verify_runner=verify_runner, notifications=notifications)
+            if kill_engaged(db, secrets):
+                run["status"] = "killed"
+            else:
+                running = sum(1 for n in run["nodes"].values() if n["state"] == "running")
+                for nid, node in run["nodes"].items():
+                    if running >= max(1, secrets.max_concurrency):
+                        break
+                    if node["state"] == "pending" and _ready(run, node):
+                        _launch(run, nid, client=client, db=db, secrets=secrets, notifications=notifications)
+                        running += node["state"] == "running"
+                for nid, node in run["nodes"].items():  # dependents of failed nodes can never run
+                    if node["state"] == "pending" and any(run["nodes"][d]["state"] in ("failed", "killed") for d in node["depends_on"]):
+                        node.update(state="failed", note="upstream dependency failed")
+                states = {n["state"] for n in run["nodes"].values()}
+                if states <= {"delivered"}:
+                    run["status"] = "done"
+                elif not states & {"pending", "running"}:
+                    run["status"] = "failed"
+                save_run(db, run)
+    finally:
+        _release_claim(db, run_id, owner)
     for event, body in notifications:
         notify_event(secrets, event, body)
     return run

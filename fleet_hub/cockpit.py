@@ -582,7 +582,7 @@ class CockpitServer:
 
                 task_id = str(form.get("task_id", "")).strip()
                 if parsed.path == "/api/approve":
-                    ok, msg = approve_task(cockpit.db, cockpit.ai_hub, task_id)
+                    ok, msg = approve_task(cockpit.db, cockpit.ai_hub, task_id, actor="cockpit")
                 elif parsed.path == "/api/revise":
                     ok, msg = request_revision(cockpit.db, task_id, str(form.get("note", "")))
                 else:

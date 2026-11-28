@@ -147,7 +147,7 @@ def cmd_approve(args: argparse.Namespace) -> int:
     ai_hub = detect_ai_hub()
     db = FleetDB()
     secrets = load_secrets()
-    ok, msg = approve_task(db, ai_hub, args.task_id)
+    ok, msg = approve_task(db, ai_hub, args.task_id, actor="cli")
     render_approval_center(db, ai_hub, secrets)
     print(msg)
     return 0 if ok else 1
