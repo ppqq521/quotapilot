@@ -649,12 +649,21 @@ def _launch(run: dict[str, Any], nid: str, *, client: Any, db: Any, secrets: Run
         pass
 
 
+def _map_worktree_path(wt: str, secrets: RuntimeSecrets) -> str:
+    container_root = str(getattr(secrets, "sandbox_worktree_container_root", "") or "").rstrip("/")
+    host_root = str(getattr(secrets, "sandbox_worktree_host_root", "") or "").rstrip("/")
+    if wt and container_root and host_root and (wt == container_root or wt.startswith(container_root + "/")):
+        return host_root + wt[len(container_root):]
+    return wt
+
+
 def _finalize(run: dict[str, Any], nid: str, agent_status: dict[str, Any], *, db: Any, secrets: RuntimeSecrets,
               ai_hub: Path | None, verify_runner: Any, notifications: list[tuple[str, str]]) -> None:
     node = run["nodes"][nid]
     a = node["assignment"]
     wt = node.get("worktree") or agent_status.get("cwd") or ""
     wt = str(Path(wt).expanduser()) if wt else ""
+    wt = _map_worktree_path(wt, secrets)
     node["worktree"] = wt
     read_only = a.get("type") in READ_ONLY_TYPES
     if agent_status.get("status") in ("error", "failed", "stopped"):

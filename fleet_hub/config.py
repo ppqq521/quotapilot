@@ -222,6 +222,8 @@ class RuntimeSecrets:
     sandbox_allowed_domains: str = ""
     sandbox_allowed_mcp: str = ""
     sandbox_allowed_plugins: str = ""
+    sandbox_worktree_host_root: str = ""
+    sandbox_worktree_container_root: str = ""
 
     @property
     def plan_label(self) -> str:
@@ -363,6 +365,8 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         sandbox_allowed_domains=_get("FLEET_SANDBOX_ALLOWED_DOMAINS"),
         sandbox_allowed_mcp=_get("FLEET_SANDBOX_ALLOWED_MCP"),
         sandbox_allowed_plugins=_get("FLEET_SANDBOX_ALLOWED_PLUGINS"),
+        sandbox_worktree_host_root=_get("FLEET_SANDBOX_WORKTREE_HOST_ROOT"),
+        sandbox_worktree_container_root=_get("FLEET_SANDBOX_WORKTREE_CONTAINER_ROOT"),
     )
 
 

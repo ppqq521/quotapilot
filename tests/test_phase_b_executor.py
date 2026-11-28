@@ -63,6 +63,14 @@ class TestExecutorDryRun(unittest.TestCase):
         # never auto-grant bypass/yolo permissions
         self.assertNotIn("bypass", " ".join(c.argv).lower())
 
+    def test_map_worktree_path_for_remote_container(self):
+        secrets = RuntimeSecrets(sandbox_worktree_container_root="/home/paseo", sandbox_worktree_host_root="/host/home")
+        self.assertEqual(
+            ex._map_worktree_path("/home/paseo/.paseo/worktrees/x", secrets),
+            "/host/home/.paseo/worktrees/x",
+        )
+        self.assertEqual(ex._map_worktree_path("/tmp/local", secrets), "/tmp/local")
+
     def test_build_call_pi_provider_omits_mode(self):
         assign = _assign(provider="pi", model="magpie/opencode-go/hy4-flash-free", mode="auto")
         c = ex.build_call("goal", assign, run_id="run-abcdef123456", repo="/tmp/repo")
