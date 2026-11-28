@@ -120,6 +120,46 @@ class TestExecutorDryRun(unittest.TestCase):
             self.assertIn("--host=sandbox:6779", cmd)
             self.assertIn("status", cmd)
 
+    def test_paseo_client_json_status_and_errors(self) -> None:
+        self.assertEqual(ex.PaseoClient._json('no json'), {})
+        self.assertEqual(ex.PaseoClient._json('[{"id": "a"}]'), {"id": "a"})
+        self.assertEqual(ex.PaseoClient._json('{"id": "a"}'), {"id": "a"})
+        self.assertEqual(ex._dig({"a": {"b": {"cwd": "/x"}}}, ("cwd",)), "/x")
+        self.assertEqual(ex._dig("no", ("cwd",)), "")
+
+        client = ex.PaseoClient(binary=Path("/bin/paseo"))
+        client._exec = mock.Mock(return_value='{"status": "idle", "cwd": "/wt", "actualCostUsd": 0.2}')
+        st = client.status("a1")
+        self.assertEqual(st["status"], "idle")
+        self.assertEqual(st["actual_cost_usd"], 0.2)
+
+        client._exec = mock.Mock(return_value='{"id": "agent-1", "cwd": "/wt"}')
+        call = ex.PaseoCall(node_id="n1", provider="codex", model="m", title="t", prompt="p",
+                            cwd="/wt", slug="s", branch="b", base="HEAD")
+        created = client.create(call)
+        self.assertEqual(created["id"], "agent-1")
+
+        client._exec = mock.Mock(return_value="")
+        client.stop("a1")
+        client.stop("a1", delete=True)
+        self.assertEqual(client._exec.call_count, 2)
+
+        with self.assertRaises(ex.ExecutorError):
+            missing = ex.PaseoClient(binary=Path("/bin/paseo"))
+            missing.binary = None
+            missing._exec(["status"])
+
+    @mock.patch("fleet_hub.executor.subprocess.run")
+    def test_paseo_client_exec_failure_maps_to_executor_error(self, run) -> None:
+        run.return_value.returncode = 2
+        run.return_value.stdout = ""
+        run.return_value.stderr = "bad"
+        with self.assertRaises(ex.ExecutorError):
+            ex.PaseoClient(binary=Path("/bin/paseo"))._exec(["status"])
+        run.side_effect = OSError("missing")
+        with self.assertRaises(ex.ExecutorError):
+            ex.PaseoClient(binary=Path("/bin/paseo"))._exec(["status"])
+
     def test_budget_reservation_is_atomic_and_records_actual(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             db = FleetDB(Path(td) / "budget.sqlite")
@@ -194,6 +234,82 @@ class TestVerifier(unittest.TestCase):
         self.assertEqual(vf.check_scope(["fleet_hub/a.py"], ["fleet_hub/*"], False), [])
         self.assertTrue(vf.check_scope(["secret.py"], ["fleet_hub/*"], False))
         self.assertTrue(vf.check_scope(["x.py"], [], True))  # read-only task modified files
+
+    def test_path_allowed_patterns_and_signature(self):
+        self.assertTrue(vf.path_allowed("fleet_hub/a.py", ["fleet_hub/*"]))
+        self.assertTrue(vf.path_allowed("fleet_hub/sub/a.py", ["fleet_hub/"]))
+        self.assertTrue(vf.path_allowed("fleet_hub/sub/a.py", ["fleet_hub/**"]))
+        self.assertTrue(vf.path_allowed("a.py", ["*.py"]))
+        self.assertFalse(vf.path_allowed("other/a.py", ["fleet_hub/*"]))
+        self.assertEqual(vf.failure_signature([], []), "")
+        a = vf.CommandResult("python -m unittest", 1, False, output_tail="error 123")
+        b = vf.CommandResult("python -m unittest", 1, False, output_tail="error 456")
+        self.assertEqual(vf.failure_signature([a], []), vf.failure_signature([b], []))
+
+    def test_detect_default_commands(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            py = root / "py"
+            (py / "tests").mkdir(parents=True)
+            (py / "tests" / "test_x.py").write_text("", encoding="utf-8")
+            self.assertEqual(vf.detect_default_commands(py)[0][:2], ["python", "-m"])
+            npm = root / "npm"
+            npm.mkdir()
+            (npm / "package.json").write_text(json.dumps({"scripts": {"test": "vitest"}}), encoding="utf-8")
+            self.assertEqual(vf.detect_default_commands(npm)[0], ["npm", "test", "--silent"])
+            make = root / "make"
+            make.mkdir()
+            (make / "Makefile").write_text("test:\n\tpython -m unittest\n", encoding="utf-8")
+            self.assertEqual(vf.detect_default_commands(make)[0], ["make", "test"])
+
+    def test_verify_worktree_outcomes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            missing = vf.verify_worktree(root / "missing")
+            self.assertFalse(missing.passed)
+
+            self.assertFalse(vf.verify_worktree(root, []).passed)
+
+            read_only = vf.verify_worktree(root, [], read_only=True, changed_files_fn=lambda _p, _s: [])
+            self.assertTrue(read_only.passed)
+
+            def runner_ok(argv, cwd, env, timeout):
+                return 0, "ok"
+
+            passed = vf.verify_worktree(
+                root, ["python -m unittest"], runner=runner_ok,
+                changed_files_fn=lambda _p, _s: ["fleet_hub/a.py"], allowed_files=["fleet_hub/*"],
+            )
+            self.assertTrue(passed.passed)
+            self.assertEqual(len(passed.commands), 1)
+
+            def runner_fail(argv, cwd, env, timeout):
+                return 2, "boom"
+
+            failed = vf.verify_worktree(
+                root, ["python -m unittest"], runner=runner_fail,
+                changed_files_fn=lambda _p, _s: ["fleet_hub/a.py"], allowed_files=["fleet_hub/*"],
+            )
+            self.assertFalse(failed.passed)
+            self.assertIn("failed", failed.reason)
+            self.assertTrue(failed.signature)
+
+            scope = vf.verify_worktree(
+                root, ["python -m unittest"], runner=runner_ok,
+                changed_files_fn=lambda _p, _s: ["secret.py"], allowed_files=["fleet_hub/*"],
+            )
+            self.assertFalse(scope.passed)
+            self.assertIn("scope", scope.reason)
+
+    def test_default_runner_handles_timeout_and_oserror(self):
+        with mock.patch("fleet_hub.verifier.subprocess.run", side_effect=vf.subprocess.TimeoutExpired(["python"], 1)):
+            code, out = vf._default_runner(["python", "-V"], Path("."), {}, 1)
+            self.assertEqual(code, 124)
+            self.assertIn("timeout", out)
+        with mock.patch("fleet_hub.verifier.subprocess.run", side_effect=OSError("boom")):
+            code, out = vf._default_runner(["python", "-V"], Path("."), {}, 1)
+            self.assertEqual(code, 127)
+            self.assertIn("cannot execute", out)
 
 
 if __name__ == "__main__":

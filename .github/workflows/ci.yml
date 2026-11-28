@@ -23,7 +23,7 @@ jobs:
       - name: Run unit & open-source hygiene tests
         run: |
           COVERAGE_FILE="${RUNNER_TEMP:-/tmp}/quotapilot-coverage" python -m coverage run --source=fleet_hub -m unittest discover -s tests -v
-          COVERAGE_FILE="${RUNNER_TEMP:-/tmp}/quotapilot-coverage" python -m coverage report --fail-under=65
+          COVERAGE_FILE="${RUNNER_TEMP:-/tmp}/quotapilot-coverage" python -m coverage report --fail-under=70
       - name: Compile all Python modules
         run: python -m compileall -q fleet_hub
       - name: Validate bootstrap script syntax
