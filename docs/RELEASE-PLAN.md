@@ -12,7 +12,7 @@
 - W5 起步：CI 覆盖 `release/**`；coverage 门槛 70%（核心模块 80% 目标部分达成）；`build` job 构建 sdist/wheel、校验元数据并上传 artifact；本地已用 wheel 在临时 venv 干净安装验证（见 `docs/RELEASE-ARTIFACTS.md`）
 - W5 新增：`pro sandbox` 预检命令，检查 sandbox image、Docker、非本地 Paseo endpoint 与 JSON 可达性；当前本机实测正确返回 BLOCKED（缺 image/host/docker）
 - W5 覆盖率：core 模块全部达到 ≥80%（executor 82%、verifier 85%、worktree 86%、cockpit 80%、agent_registry 90%），全项目 72%；CI coverage 门槛 70%
-- W5 新增：`pro release-gate` 本地发布门禁，检查版本、发布文档、沙箱预检、loopback metrics 与 git clean；当前正确返回 NO-GO（沙箱未配置）
+- W5 新增：`pro release-gate` 本地发布门禁，检查版本、发布文档、沙箱预检、wheel 工件、loopback metrics 与 git clean；当前正确返回 NO-GO（沙箱未配置）
 - W5 新增：`docs/RELEASE-RUNBOOK.md` 与 `deploy/sandbox-image.Dockerfile`，覆盖容器化 Paseo、沙箱镜像、通知、Prometheus、干净安装、Alpha 灰度、kill/rollback 演练
 
 ---

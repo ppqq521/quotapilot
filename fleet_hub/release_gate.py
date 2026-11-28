@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import tomllib
+import zipfile
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
@@ -56,6 +57,20 @@ def evaluate_release_gate(
         record("sandbox_preflight", sandbox["ok"], "failed: " + ", ".join(failed) if failed else "all passed")
     except Exception as exc:  # noqa: BLE001
         record("sandbox_preflight", False, f"{type(exc).__name__}: {exc}")
+
+    wheels = sorted((repo_root / "dist").glob("*.whl"))
+    if not wheels:
+        record("package_artifact", False, "no wheel in dist/; run `uv build`")
+    else:
+        wheel = wheels[-1]
+        try:
+            with zipfile.ZipFile(wheel) as z:
+                meta = z.read([n for n in z.namelist() if n.endswith("METADATA")][0]).decode("utf-8", "replace")
+                entry = z.read([n for n in z.namelist() if n.endswith("entry_points.txt")][0]).decode("utf-8", "replace")
+            ok = "Name: quotapilot" in meta and "Version: 2.4.0" in meta and "pro = fleet_hub.cli_entry:main" in entry
+            record("package_artifact", ok, wheel.name)
+        except Exception as exc:  # noqa: BLE001
+            record("package_artifact", False, f"{wheel.name}: {type(exc).__name__}")
 
     fetcher = metric_fetcher or _fetch_metrics
     try:

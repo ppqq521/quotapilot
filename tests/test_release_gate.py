@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import patch
@@ -19,6 +20,11 @@ class TestReleaseGate(unittest.TestCase):
         (root / "docs").mkdir()
         for name in ("RELEASE-PLAN.md", "RELEASE-ARTIFACTS.md", "RELEASE-SMOKE.md", "RELEASE-RUNBOOK.md"):
             (root / "docs" / name).write_text("x", encoding="utf-8")
+        dist = root / "dist"
+        dist.mkdir()
+        with zipfile.ZipFile(dist / "quotapilot-2.4.0-py3-none-any.whl", "w") as z:
+            z.writestr("quotapilot-2.4.0.dist-info/METADATA", "Metadata-Version: 2.4\nName: quotapilot\nVersion: 2.4.0\n")
+            z.writestr("quotapilot-2.4.0.dist-info/entry_points.txt", "[console_scripts]\npro = fleet_hub.cli_entry:main\n")
 
     def test_gate_go_when_local_checks_pass(self) -> None:
         with tempfile.TemporaryDirectory() as td:
