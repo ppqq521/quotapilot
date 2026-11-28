@@ -9,7 +9,9 @@ from argparse import Namespace
 from contextlib import redirect_stdout
 from pathlib import Path
 from subprocess import CompletedProcess
-from urllib.request import urlopen
+from types import SimpleNamespace
+import urllib.error
+from urllib.request import Request, urlopen
 from unittest.mock import Mock, patch
 
 from fleet_hub import executor
@@ -279,6 +281,112 @@ class TestProduction(unittest.TestCase):
         self.assertGreaterEqual(len(cmd), 3)
         self.assertEqual(cmd[-1], "daemon")
         self.assertTrue(any("fleet" in part or "fleet_hub" in part for part in cmd))
+
+
+    def test_apply_settings_form_validation_and_persist(self) -> None:
+        server = CockpitServer(self.db, self.path, port=0)
+        updated = RuntimeSecrets(
+            subscription_monthly_usd=10.0,
+            paid_api_monthly_usd=5.0,
+            paid_api_external_used_usd=1.0,
+        )
+        with patch("fleet_hub.cockpit.save_settings_patch") as save, patch(
+            "fleet_hub.cockpit.load_secrets", return_value=updated
+        ), patch("fleet_hub.cockpit.invalidate_telemetry_cache"), patch(
+            "fleet_hub.cockpit.collect_cockpit_snapshot"
+        ):
+            ok, msg = server.apply_settings_form({"PAID_API_MONTHLY_USD": "-1"})
+            self.assertFalse(ok)
+            ok, msg = server.apply_settings_form({"PAID_API_MONTHLY_USD": "abc"})
+            self.assertFalse(ok)
+            ok, msg = server.apply_settings_form({"PAID_API_MONTHLY_USD": "5", "FLEET_PROXY": "http://proxy"})
+            self.assertTrue(ok, msg)
+            save.assert_called_once()
+            self.assertEqual(save.call_args.args[0]["PAID_API_MONTHLY_USD"], "5")
+        server.server.server_close()
+
+    def test_route_guardrails_require_confirm_and_existing_plan(self) -> None:
+        server = CockpitServer(self.db, self.path, port=0)
+        host, port = server.server.server_address
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://{host}:{port}"
+
+        def post(path: str, payload: dict) -> tuple[int, dict]:
+            req = Request(
+                base + path,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urlopen(req, timeout=5) as response:
+                    return response.status, json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                return exc.code, json.loads(exc.read().decode("utf-8"))
+
+        try:
+            status, body = post("/api/route/apply", {"csrf": server.csrf_token, "run": "1", "budget": "1"})
+            self.assertEqual(status, 400, body)
+            self.assertEqual(body["error"], "confirm_required")
+            status, body = post(
+                "/api/route/apply",
+                {"csrf": server.csrf_token, "run": "1", "confirm": "RUN", "budget": "1"},
+            )
+            self.assertEqual(status, 404)
+            self.assertEqual(body["error"], "no_plan")
+            status, body = post("/api/route/kill", {"csrf": server.csrf_token, "release": "1"})
+            self.assertEqual(status, 200)
+            self.assertTrue(body["ok"])
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+    def test_route_apply_advance_and_research_paths(self) -> None:
+        server = CockpitServer(self.db, self.path, port=0)
+        host, port = server.server.server_address
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://{host}:{port}"
+
+        fake_plan = SimpleNamespace(
+            ok=True, goal="g", assignments=[{"node_id": "n1"}], est_cost=0.0, message="planned",
+            to_dict=lambda: {"goal": "g", "assignments": [{"node_id": "n1"}], "ok": True},
+        )
+        fake_research = SimpleNamespace(ok=True, message="researched", backend="fake", report_path="", citations=[])
+
+        def post(path: str, payload: dict) -> tuple[int, dict]:
+            req = Request(
+                base + path, data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, method="POST",
+            )
+            try:
+                with urlopen(req, timeout=5) as response:
+                    return response.status, json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                return exc.code, json.loads(exc.read().decode("utf-8"))
+
+        try:
+            with patch("fleet_hub.cockpit.build_plan", return_value=fake_plan), patch(
+                "fleet_hub.cockpit.persist_plan"
+            ), patch(
+                "fleet_hub.executor.dispatch", return_value={"ok": True, "goal": "g", "calls": [], "executed": False}
+            ):
+                status, body = post("/api/route/apply", {"csrf": server.csrf_token, "goal": "g", "budget": "1"})
+                self.assertEqual(status, 200, body)
+            with patch(
+                "fleet_hub.executor.advance_run", return_value={"run_id": "r1", "status": "running"}
+            ), patch("fleet_hub.executor.run_summary", return_value={"run_id": "r1"}):
+                status, body = post("/api/route/advance", {"csrf": server.csrf_token, "run_id": "r1"})
+                self.assertEqual(status, 200, body)
+            with patch("fleet_hub.deep_research.run_research", return_value=fake_research):
+                status, body = post("/api/research", {"csrf": server.csrf_token, "query": "q"})
+                self.assertEqual(status, 200, body)
+                self.assertEqual(body["backend"], "fake")
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
 
 
 class TestSandboxVerify(unittest.TestCase):

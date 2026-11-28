@@ -11,7 +11,7 @@
 - W4 完成（本地验证）：`/metrics` 新指标已 loopback 实测；通知链路用 `json://` sink 端到端实测成功（见 `docs/RELEASE-SMOKE.md`）；`deploy/prometheus.yml` / `deploy/alerts.yml` 已添加；CI 增加 notify-smoke job。真实 Prometheus/外部通知仍待部署侧。
 - W5 起步：CI 覆盖 `release/**`；coverage 门槛 70%（核心模块 80% 目标部分达成）；`build` job 构建 sdist/wheel、校验元数据并上传 artifact；本地已用 wheel 在临时 venv 干净安装验证（见 `docs/RELEASE-ARTIFACTS.md`）
 - W5 新增：`pro sandbox` 预检命令，检查 sandbox image、Docker、非本地 Paseo endpoint 与 JSON 可达性；当前本机实测正确返回 BLOCKED（缺 image/host/docker）
-- W5 覆盖率：新增 worktree/verifier/executor 测试后，executor 82%、verifier 85%、worktree 86%，全项目 70%；cockpit 69% 与 agent_registry 79% 仍未达核心 80% 目标
+- W5 覆盖率：core 模块全部达到 ≥80%（executor 82%、verifier 85%、worktree 86%、cockpit 80%、agent_registry 90%），全项目 72%；CI coverage 门槛 70%
 
 ---
 
