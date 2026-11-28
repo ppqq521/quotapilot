@@ -50,8 +50,51 @@ version 2.4.0
 2. 校验 wheel 名称、版本和三个 console script
 3. 上传 `quotapilot-dist` artifact
 
+## 最终候选工件
+
+最终候选提交：`be3d965a9ee11ec9ba5b29790321f69a9b59b49d`
+
+在独立 worktree `/tmp/qp-final-candidate` 中从该提交重新构建：
+
+- `dist/quotapilot-2.4.0-py3-none-any.whl`
+- `dist/quotapilot-2.4.0.tar.gz`
+
+SHA256：
+
+```text
+ac4ce783e44590c698627a612da2ccf1aabbd9782603f04f93aeba182e89ceb1  quotapilot-2.4.0-py3-none-any.whl
+f58c47ac41bedb179815ac8017145e2acff6a3eb9cbc1a627b2a48c134f92457  quotapilot-2.4.0.tar.gz
+```
+
+## 干净机器 smoke
+
+### macOS
+
+在独立 venv `/tmp/qp-mac-venv`（Python 3.13，隔离 `HOME=/tmp/qp-mac-home`）中：
+
+- 安装 `2.3.0` → `importlib.metadata.version = 2.3.0`
+- `pro --help` 可启动
+- 升级安装 `2.4.0` → `2.4.0`
+- `fleet --help` / `ultra --help` 可启动
+- 卸载后 `import fleet_hub` 失败，`pro` 命令消失
+
+### Linux / WSL Ubuntu 24.04
+
+在独立 venv `/home/ubuntu/qp-linux-venv`（Python 3.12，隔离 `HOME=/home/ubuntu/qp-linux-home`）中：
+
+- 安装 `2.3.0` → `2.3.0`
+- `pro --help` 可启动
+- 升级安装 `2.4.0` → `2.4.0`
+- `fleet --help` / `ultra --help` 可启动
+- 卸载后 `import fleet_hub` 失败，`pro` 命令消失
+
+## 升级/卸载路径
+
+- 旧版本 `2.3.0` → `2.4.0` 覆盖升级通过
+- `pip uninstall quotapilot` 后包和 CLI 入口清理通过
+- 两个平台均使用隔离 HOME，不污染用户配置
+
 ## 仍待完成
 
-- 在 macOS 与 Linux 干净机器上重复安装 smoke test
-- 验证卸载与旧版本升级路径
-- 发布前用最终候选提交重新生成并记录 SHA256
+无。
+
