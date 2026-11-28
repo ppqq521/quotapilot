@@ -15,7 +15,8 @@
 - W5 新增：`pro release-gate` 本地发布门禁，检查版本、发布文档、沙箱预检、wheel 工件、loopback metrics 与 git clean；当前正确返回 NO-GO（沙箱未配置）
 - W5 新增：`docs/RELEASE-RUNBOOK.md` 与 `deploy/sandbox-image.Dockerfile`，覆盖容器化 Paseo、沙箱镜像、通知、Prometheus、干净安装、Alpha 灰度、kill/rollback 演练
 - 审计：`docs/RELEASE-AUDIT.md` 汇总本地证据与外部阻塞；当前本地 release gate 只差 `sandbox_preflight`
-- Linux 验证：WSL Ubuntu 24.04 上 Docker 29.1.3、`quotapilot-sandbox:1.0` 与容器化 Paseo 0.18.0 已跑通，`pro sandbox --json` 全绿；Linux release gate 达到 **GO**；见 `docs/RELEASE-LINUX-VERIFICATION.md`
+- Linux 验证：WSL Ubuntu 24.04 上 Docker 29.1.3、`quotapilot-sandbox:1.0` 与官方 Paseo 0.18.1 容器已跑通；`pro sandbox --json` 全绿；容器内 QuotaPilot E2E 已完成（run `run-2611282118-8a94`）；Linux release gate 达到 **GO**；见 `docs/RELEASE-LINUX-VERIFICATION.md` 与 `docs/RELEASE-CONTAINER-E2E.md`
+- Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free`、`pi/magpie/workbuddy/hy4flash-free`、`pi/magpie/raccoon/sn-deepseek-v4-1-flash-1017` 均已实测；见 `docs/RELEASE-SMOKE.md` / `docs/RELEASE-CONTAINER-E2E.md`
 - Magpie 免费模型测试：`pi/magpie/opencode-go/hy4-flash-free` 在 Mac 与 Windows Paseo 均完成冒烟，CostUsd 0；见 `docs/RELEASE-SMOKE.md`
 - Magpie 端到端：`pro plan` → `dispatch --run` → Pi Agent → verifier → 人工按固定 SHA 合并全链路跑通；已连续完成 3 个临时项目（run `run-2611281623-86ed` / `run-2611281644-05b4` / `run-2611281645-a72f`，CostUsd 0）；见 `docs/RELEASE-MAGPIE-E2E.md`
 - kill switch 真实演练：`run-2611281830-82b5` 真跑后 kill 成功、阻断新派发、release 后恢复；见 `docs/RELEASE-KILL-DRILL.md`
