@@ -217,3 +217,16 @@ cwd=/data
 
 三种均导致连接关闭或重置；后续 MCP 请求也因 daemon 不稳定而 reset。  
 结论：`create_agent` 工具在容器/Pi provider 场景下会让 daemon 断开，需 Paseo 侧修复或换版本。
+
+## 15. 稳定镜像复测
+
+为排除本地语音模型解压失败导致的 worker 重启，已在 `deploy/paseo-daemon.Dockerfile` 中加入 `lbzip2`，构建 `quotapilot-paseo:0.18.1-pi-stable`。
+
+复测结果：
+
+- 容器稳定，`lbzip2 2.5` 可用
+- `paseo status` 中 `pi: available=true`
+- MCP `create_workspace` 成功
+- MCP `create_agent` 仍然 `RemoteDisconnected`
+
+结论：`create_agent` 阻塞与语音模型解压无关，稳定镜像也无法解决。
