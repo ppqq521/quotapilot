@@ -235,6 +235,42 @@ def _fmt_plan_text(plan: dict) -> str:
     return "\n".join(lines)
 
 
+def cmd_value(args: argparse.Namespace) -> int:
+    from fleet_hub.value_ledger import monthly_report, render_markdown
+
+    try:
+        report = monthly_report(FleetDB(), args.month)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else render_markdown(report))
+    return 0
+
+
+def cmd_schedule(args: argparse.Namespace) -> int:
+    from sqlite3 import IntegrityError
+    from zoneinfo import ZoneInfoNotFoundError
+
+    from fleet_hub.executor import ExecutorError
+    from fleet_hub.scheduler import add_schedule, list_schedules, run_schedule
+
+    db = FleetDB()
+    try:
+        if args.schedule_action == "ls":
+            output = list_schedules(db)
+        elif args.schedule_action == "add":
+            output = add_schedule(db, args.name, args.goal, repo=args.repo, timezone=args.timezone,
+                                  window=args.window, cron=args.cron, trigger=args.trigger)
+        else:
+            output = run_schedule(db, args.name, secrets=load_secrets(), ai_hub=detect_ai_hub(),
+                                  dry_run=not args.run, offline=args.offline)
+    except (ValueError, ZoneInfoNotFoundError, IntegrityError, ExecutorError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(json.dumps(output, ensure_ascii=False, indent=2))
+    return 2 if isinstance(output, dict) and output.get("ok") is False else 0
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     """Advisory orchestration plan (Phase A): never executes anything."""
     from fleet_hub.planner import build_plan, persist_plan
@@ -523,6 +559,28 @@ def main() -> int:
     p_plan.add_argument("--no-save", action="store_true", dest="no_save", help="Do not persist the plan for the cockpit")
     p_plan.add_argument("--json", action="store_true")
     p_plan.set_defaults(func=cmd_plan)
+
+    p_value = sub.add_parser("value", help="Monthly verified output, cost, and ROI")
+    p_value.add_argument("--month", metavar="YYYY-MM")
+    p_value.add_argument("--json", action="store_true")
+    p_value.set_defaults(func=cmd_value)
+
+    p_schedule = sub.add_parser("schedule", help="Manage quota-aware schedules")
+    schedule_actions = p_schedule.add_subparsers(dest="schedule_action", required=True)
+    schedule_actions.add_parser("ls", help="List local schedules")
+    p_add = schedule_actions.add_parser("add", help="Save a schedule; optionally register a Paseo trigger")
+    p_add.add_argument("name")
+    p_add.add_argument("goal")
+    p_add.add_argument("--repo", default=".")
+    p_add.add_argument("--timezone", default="UTC")
+    p_add.add_argument("--window", default="00-06", help="Off-peak window (HH-HH)")
+    p_add.add_argument("--cron")
+    p_add.add_argument("--trigger", choices=("schedule", "heartbeat"))
+    p_run = schedule_actions.add_parser("run", help="Preview by default; --run executes one tick")
+    p_run.add_argument("name")
+    p_run.add_argument("--run", action="store_true")
+    p_run.add_argument("--offline", action="store_true")
+    p_schedule.set_defaults(func=cmd_schedule)
 
     p_disp = sub.add_parser("dispatch", help="Dispatch the plan to Paseo (DRY-RUN by default; --run executes; never merges main)")
     p_disp.add_argument("goal", nargs="?", default="", help="Goal to plan+dispatch (default: reuse last saved plan)")

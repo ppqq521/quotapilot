@@ -475,6 +475,8 @@ def _build_candidate(
     )
 
     hard: list[str] = []
+    if "claude" in cap.model.lower() and cap.provider.lower() != "antigravity":
+        hard.append("claude_requires_antigravity")
     if node.context_tokens > cap.context_window:
         hard.append(f"context {node.context_tokens} > window {cap.context_window}")
     if node.type == "research" and not config.allow_google_for_research and not cap.research_safe:

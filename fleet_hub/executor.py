@@ -21,6 +21,7 @@ Safety model (all enforced here, in code, not by convention):
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -34,6 +35,7 @@ from typing import Any, Callable
 from .config import RuntimeSecrets, load_secrets, resolve_tool_bin, scrub_env, wrap_cmd
 from .router import FORBIDDEN_MODES, parse_cost_caps
 from .taskgraph import READ_ONLY_TYPES
+from .value_ledger import record_attempt
 from .verifier import (
     DEFAULT_MAX_ROUNDS,
     MAX_TIERS,
@@ -111,7 +113,11 @@ class PaseoClient:
 
     def status(self, agent_id: str) -> dict[str, Any]:
         data = self._json(self._exec(["inspect", agent_id, "--json"]))
-        return {"status": str(_dig(data, ("status", "state")) or "unknown").lower(), "cwd": _dig(data, ("cwd", "worktreePath"))}
+        return {
+            "status": str(_dig(data, ("status", "state")) or "unknown").lower(),
+            "cwd": _dig(data, ("cwd", "worktreePath")),
+            "actual_cost_usd": data.get("actualCostUsd", data.get("actual_cost_usd")),
+        }
 
     def stop(self, agent_id: str, delete: bool = False) -> None:
         self._exec(["delete" if delete else "stop", agent_id])
@@ -330,11 +336,15 @@ def check_cost(calls: list[PaseoCall], caps: dict[str, float | None], secrets: R
     """Budget gate on RealCost (conservative: counts shadow cost of subscription pools too)."""
     out: list[str] = []
     total_cap, per_cap = caps.get("total_usd"), caps.get("per_task_usd")
-    if total_cap is None:
+    if total_cap is None or not math.isfinite(total_cap) or total_cap < 0:
         out.append("未设置总成本上限（FLEET_COST_CAPS total=… 或 --budget），拒绝真跑")
     spent = sum(c.real_cost_usd for c in calls)
     if total_cap is not None and spent > total_cap + 1e-9:
         out.append(f"预计 RealCost ${spent:.4f} 超出总上限 ${total_cap:.2f}")
+    if per_cap is not None and (not math.isfinite(per_cap) or per_cap < 0):
+        out.append("单任务成本上限必须是有限非负值")
+    if any(not math.isfinite(c.real_cost_usd) or c.real_cost_usd < 0 for c in calls):
+        out.append("计划成本必须是有限非负值")
     if per_cap is not None:
         for c in calls:
             if c.real_cost_usd > per_cap + 1e-9:
@@ -482,6 +492,7 @@ def _launch(run: dict[str, Any], nid: str, *, client: Any, db: Any, secrets: Run
     run["agents_launched"] += 1
     node.update(state="running", agent_id=created.get("id", ""), worktree=created.get("cwd", ""),
                 branch=call.branch, launched_at=_now(), note="")
+    record_attempt(db, run, node)
     task_id = node["task_id"]
     fields = dict(status="RUNNING", worktree_path=node["worktree"], branch_name=call.branch,
                   base_sha=node.get("base_sha", ""), cost_summary=f"{call.provider}/{call.model} · RealCost ${cost:.4f} · tier {tier_idx}")
@@ -509,7 +520,7 @@ def _finalize(run: dict[str, Any], nid: str, agent_status: dict[str, Any], *, db
     wt = str(Path(wt).expanduser()) if wt else ""
     node["worktree"] = wt
     read_only = a.get("type") in READ_ONLY_TYPES
-    if agent_status.get("status") in ("error", "failed"):
+    if agent_status.get("status") in ("error", "failed", "stopped"):
         result = VerifyResult(False, "agent ended in error state")
         result.signature = "agent-error"
     else:
@@ -521,6 +532,8 @@ def _finalize(run: dict[str, Any], nid: str, agent_status: dict[str, Any], *, db
     history = [Attempt(**h) for h in node["attempts"]]
     history.append(Attempt(round=len(history) + 1, tier=node["tier"], model=f"{tier.get('provider')}/{tier.get('model')}",
                            passed=result.passed, signature=result.signature, reason=result.reason))
+    record_attempt(db, run, node, finished_at=_now(), passed=result.passed,
+                   actual_cost=agent_status.get("actual_cost_usd"))
     node["attempts"] = [h.__dict__ for h in history]
     task_id = node["task_id"]
     next_cost = 0.0
@@ -612,6 +625,7 @@ def dispatch(
     client: Any = None,
     cost_cap_usd: float | None = None,
     per_task_cap_usd: float | None = None,
+    schedule_name: str | None = None,
     wait: bool = False,
     wait_timeout: float = 1800.0,
     poll_sec: float = 15.0,
@@ -680,7 +694,19 @@ def dispatch(
     run = {"run_id": run_id, "goal": goal, "project": project or Path(repo).name, "repo_path": repo, "status": "running",
            "created_at": _now(), "caps": caps, "spent_real_usd": 0.0, "agents_launched": 0, "nodes": nodes}
     with _LOCK:
+        with db._connect() as conn:
+            conn.execute("INSERT INTO projects_goal VALUES (?, ?, ?, ?)",
+                         (run_id, run["project"], goal, run["created_at"]))
+            conn.execute("INSERT INTO task_graph VALUES (?, ?)",
+                         (run_id, json.dumps(plan.get("dag") or {}, ensure_ascii=False)))
+            conn.executemany("INSERT INTO assignments VALUES (?, ?, ?)", [
+                (run_id, nid, json.dumps(node["assignment"], ensure_ascii=False))
+                for nid, node in nodes.items()
+            ])
         save_run(db, run)
+        if schedule_name:
+            with db._connect() as conn:
+                conn.execute("UPDATE fleet_schedules SET run_id = ? WHERE name = ?", (run_id, schedule_name))
     db.add_event(run_id, "EXEC_RUN_START", f"{goal[:120]} | nodes={len(nodes)} | caps={caps}")
     client = client or PaseoClient(keep_env=secrets.executor_keep_env)
     deadline = time.monotonic() + wait_timeout

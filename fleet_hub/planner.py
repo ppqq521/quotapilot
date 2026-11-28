@@ -22,6 +22,7 @@ from .config import RuntimeSecrets, load_secrets
 from .intake import IntakeResult, intake_from_goal
 from .router import RouterConfig, parse_cost_caps, parse_router_weights, route_plan
 from .taskgraph import TASK_TYPES, GraphError, TaskGraph, decompose, graph_from_dict, validate
+from .value_ledger import routing_adjustments
 
 AUTOPILOT_LEVELS = ("suggest", "assisted", "auto")
 MAX_GRAPH_NODES = 20
@@ -48,6 +49,7 @@ class PlanResult:
     human_approval_required: bool = False
     autopilot_level: str = "suggest"
     capability_source: str = "unknown"
+    paseo_hosts: list[dict[str, Any]] = field(default_factory=list)
     router_config: dict[str, Any] = field(default_factory=dict)
     executed: bool = False
     mode: str = "suggest"
@@ -73,6 +75,7 @@ class PlanResult:
             "human_approval_required": self.human_approval_required,
             "autopilot_level": self.autopilot_level,
             "capability_source": self.capability_source,
+            "paseo_hosts": self.paseo_hosts,
             "router_config": self.router_config,
             "executed": False,
             "mode": "suggest",
@@ -80,21 +83,22 @@ class PlanResult:
 
 
 def _load_feedback(db: Any) -> dict[tuple[str, str, str], float]:
-    """Read historical routing feedback from DB meta (Phase C will write it)."""
+    """Load durable observations, retaining legacy adjustments for unobserved arms."""
     if db is None:
         return {}
+    learned = routing_adjustments(db) if hasattr(db, "_connect") else {}
     try:
         raw = db.get_meta("routing_feedback_json", "")
     except Exception:
-        return {}
+        return learned
     if not raw:
-        return {}
+        return learned
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        return {}
+        return learned
     if not isinstance(data, dict):
-        return {}
+        return learned
     out: dict[tuple[str, str, str], float] = {}
     for key, value in data.items():
         if not isinstance(key, str) or key.count("|") != 2:
@@ -105,7 +109,7 @@ def _load_feedback(db: Any) -> dict[tuple[str, str, str], float]:
         except (TypeError, ValueError):
             continue
         out[(task_type, model, harness)] = max(-0.25, min(0.25, number))
-    return out
+    return {**out, **learned}
 
 
 def parse_profile_map(raw: str | dict[str, Any] | None) -> dict[str, str]:

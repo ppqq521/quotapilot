@@ -103,6 +103,37 @@ class FleetDB:
                     value TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS projects_goal (
+                    run_id TEXT PRIMARY KEY, project TEXT NOT NULL, goal TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS task_graph (
+                    run_id TEXT PRIMARY KEY, graph_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS assignments (
+                    run_id TEXT NOT NULL, node_id TEXT NOT NULL, assignment_json TEXT NOT NULL,
+                    PRIMARY KEY (run_id, node_id)
+                );
+                CREATE TABLE IF NOT EXISTS fleet_schedules (
+                    name TEXT PRIMARY KEY, definition TEXT NOT NULL, run_id TEXT
+                );
+                CREATE TABLE IF NOT EXISTS quota_snapshots (
+                    id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, pools_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS value_ledger (
+                    run_id TEXT NOT NULL, node_id TEXT NOT NULL, attempt INTEGER NOT NULL,
+                    started_at TEXT NOT NULL, finished_at TEXT, passed INTEGER,
+                    estimated_cost_usd REAL, actual_cost_usd REAL, value_usd REAL,
+                    PRIMARY KEY (run_id, node_id, attempt)
+                );
+                CREATE INDEX IF NOT EXISTS value_ledger_started ON value_ledger(started_at);
+                CREATE TABLE IF NOT EXISTS routing_feedback (
+                    run_id TEXT NOT NULL, node_id TEXT NOT NULL, attempt INTEGER NOT NULL,
+                    task_type TEXT NOT NULL, model TEXT NOT NULL, harness TEXT NOT NULL,
+                    passed INTEGER NOT NULL, estimated_cost_usd REAL, actual_cost_usd REAL,
+                    elapsed_seconds REAL,
+                    PRIMARY KEY (run_id, node_id, attempt)
+                );
                 CREATE TABLE IF NOT EXISTS research_reports (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     created_at TEXT NOT NULL,
