@@ -44,14 +44,14 @@ for arg in "$@"; do
       ;;
     -h|--help)
       cat <<'EOF'
-Google AI Ultra Maximizer (Fleet-Hub) Bootstrapper
+Google AI Pro Maximizer (Fleet-Hub) Bootstrapper
 
 Usage:
   ./scripts/bootstrap.sh [options]
 
 Options:
   --minimal         Install core CLI (`ultra` / `fleet`) + initialize config only (default)
-  --with-wheels     Also install core open-source wheels (`t3code`, `agy-lens`, `agent-desktop`, `antigravity-usage`, `apprise`)
+  --with-wheels     Also install core open-source wheels (`paseo`, `agy-lens`, `agent-desktop`, `antigravity-usage`, `apprise`)
   --with-skills     Also install curated `mattpocock/skills`, `agent-desktop`, `ultra-quota-advisor`, and `gemini-web-research` into ~/.agents/skills
   --with-mausbot    [Optional] Also install `milind-soni/OpenMausBot` (unattended routines / BYO Linux VPS)
   --all             Equivalent to `--with-wheels --with-skills`
@@ -96,15 +96,14 @@ if [ "${WITH_WHEELS}" -eq 1 ]; then
   echo "==> Installing recommended open-source wheels..."
   VENDOR_DIR="${WORKSPACE_ROOT}/tools/vendor"
   NPM_PREFIX="${WORKSPACE_ROOT}/tools/npm-global"
-  T3_HOME="${T3CODE_HOME:-${WORKSPACE_ROOT}/tools/t3code-home}"
-  mkdir -p "${VENDOR_DIR}" "${NPM_PREFIX}" "${T3_HOME}"
+  mkdir -p "${VENDOR_DIR}" "${NPM_PREFIX}"
 
-  if ! command -v t3 >/dev/null 2>&1; then
-    echo "  -> Installing pingdotgg/t3code..."
-    T3CODE_HOME="${T3_HOME}" T3CODE_INSTALL_BIN_DIR="${BIN_DIR}" sh -c "$(curl -fsSL https://t3.codes/install.sh)" || \
-      echo "  [warn] t3code install failed; retry with HTTPS_PROXY set if needed."
+  if ! command -v paseo >/dev/null 2>&1; then
+    echo "  -> Installing getpaseo/paseo (@getpaseo/cli)..."
+    npm install -g --prefix "${HOME}/.local" @getpaseo/cli || \
+      echo "  [warn] paseo install failed; retry with HTTPS_PROXY set if needed."
   else
-    echo "  -> t3code already installed ($(command -v t3))"
+    echo "  -> paseo already installed ($(command -v paseo))"
   fi
 
   if [ ! -d "${VENDOR_DIR}/agy-lens/.git" ]; then

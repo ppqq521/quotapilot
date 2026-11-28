@@ -26,7 +26,7 @@ from .config import (
 )
 
 NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-MAUSBOT_LAUNCHD_LABEL = "io.ultra-maximizer.openmausbot"
+MAUSBOT_LAUNCHD_LABEL = "io.pro-maximizer.openmausbot"
 MAUSBOT_SYSTEMD_UNIT = "ultra-openmausbot.service"
 
 
@@ -79,8 +79,8 @@ def probe_openmausbot(secrets: RuntimeSecrets) -> dict[str, Any]:
             "tone": "muted",
             "status": "⚪ 可选扩展 · 未安装",
             "status_en": "⚪ Optional · Not Installed",
-            "detail": "日常使用 T3 Code + Fleet-Hub 即已完备；如需无人值守巡检或 BYO VPS，运行 `./scripts/bootstrap.sh --with-mausbot` 按需开启",
-            "detail_en": "Optional add-on: T3 Code + Fleet-Hub cover daily work; run `./scripts/bootstrap.sh --with-mausbot` to enable",
+            "detail": "日常使用 Paseo + Fleet-Hub 即已完备；如需无人值守巡检或 BYO VPS，运行 `./scripts/bootstrap.sh --with-mausbot` 按需开启",
+            "detail_en": "Optional add-on: Paseo + Fleet-Hub cover daily work; run `./scripts/bootstrap.sh --with-mausbot` to enable",
             "action_url": "",
             "installed": False,
             "cli_installed": False,
@@ -173,8 +173,8 @@ def probe_openmausbot(secrets: RuntimeSecrets) -> dict[str, Any]:
         "tone": "muted",
         "status": "⚪ 可选扩展 · 未启用",
         "status_en": "⚪ Optional Add-on · Off",
-        "detail": f"日常用 T3 Code + Fleet-Hub 即已完备；仅需无人值守巡检或 BYO VPS 时再运行 `ultra maus install`{vps_note}",
-        "detail_en": f"Optional: T3 Code + Fleet-Hub already cover daily work; run `ultra maus install` only for unattended routines/VPS{vps_note_en}",
+        "detail": f"日常用 Paseo + Fleet-Hub 即已完备；仅需无人值守巡检或 BYO VPS 时再运行 `ultra maus install`{vps_note}",
+        "detail_en": f"Optional: Paseo + Fleet-Hub already cover daily work; run `ultra maus install` only for unattended routines/VPS{vps_note_en}",
         "action_url": "",
         "installed": True,
         "cli_installed": bool(cli),
@@ -228,7 +228,7 @@ def rebalance_openmausbot_models(
     if cli is None:
         return (
             False,
-            "未安装可选扩展 OpenMausBot CLI（日常单用 T3 Code 无需切池，直接在会话中选择推荐模型即可；如需后台哨兵 Bot 可运行 ./scripts/bootstrap.sh --with-mausbot）",
+            "未安装可选扩展 OpenMausBot CLI（日常单用 Paseo 无需切池，直接在会话中选择推荐模型即可；如需后台哨兵 Bot 可运行 ./scripts/bootstrap.sh --with-mausbot）",
             [],
         )
 

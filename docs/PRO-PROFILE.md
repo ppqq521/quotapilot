@@ -63,7 +63,7 @@ FLEET_ROUTING_TRIAGE_MODEL=antigravity/gemini-4-hydrogen
 
 1. `FLEET_SECRETS_PATH`
 2. `~/.config/pro-maximizer/secrets.env`
-3. `~/.config/ultra-maximizer/secrets.env`
+3. `~/.config/fleet-hub/secrets.env`
 4. `~/.config/fleet-hub/secrets.env`
 
 建议复制旧配置到 Pro 路径，并设置：

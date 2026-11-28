@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .approval_md import render_approval_center
-from .bridges import GITHUB_REPO_URL, check_github_starred, create_t3_pair_link, run_wakeup_trigger, star_github_repo
+from .bridges import GITHUB_REPO_URL, check_github_starred, create_paseo_pair_link, run_wakeup_trigger, star_github_repo
 from .cockpit_ui import render_cockpit_page
 from .config import load_secrets, save_settings_patch
 from .db import FleetDB
@@ -29,7 +29,7 @@ TEXT_SETTINGS = (
     "FLEET_CODING_MODEL",
     "FLEET_ROUTING_TRIAGE_MODEL",
     "GEMINI_TRIAGE_MODEL",
-    "T3CODE_URL",
+    "PASEO_URL",
     "OPENMAUSBOT_URL",
     "VPS_SSH_ALIAS",
     "FLEET_PROXY",
@@ -250,7 +250,7 @@ class CockpitServer:
                     "/api/settings",
                     "/api/approve",
                     "/api/revise",
-                    "/api/t3-pair",
+                    "/api/paseo-pair",
                     "/api/maus-pair",
                     "/api/sync-maus-team",
                     "/api/rebalance",
@@ -304,8 +304,8 @@ class CockpitServer:
                         self._redirect(_home_redirect_url("0", msg))
                     return
 
-                if parsed.path == "/api/t3-pair":
-                    ok, msg, pair_url = create_t3_pair_link(load_secrets())
+                if parsed.path == "/api/paseo-pair":
+                    ok, msg, pair_url = create_paseo_pair_link(load_secrets())
                     if is_json:
                         self._send_json(200 if ok else 400, {"ok": ok, "message": msg, "pair_url": pair_url})
                     elif ok and pair_url:

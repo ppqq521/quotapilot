@@ -12,9 +12,9 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/IMYin/google-ultra-maximizer"
-Repository = "https://github.com/IMYin/google-ultra-maximizer"
-Issues = "https://github.com/IMYin/google-ultra-maximizer/issues"
+Homepage = "https://github.com/YOUR_ORG/google-pro-maximizer"
+Repository = "https://github.com/YOUR_ORG/google-pro-maximizer"
+Issues = "https://github.com/YOUR_ORG/google-pro-maximizer/issues"
 
 [project.optional-dependencies]
 notify = ["apprise>=1.9.0"]

@@ -1,6 +1,6 @@
 # Zero-to-Production Setup Guide (macOS & Linux)
 
-This guide walks any new user from a fresh `git clone` to a fully running **Google AI Ultra Maximizer** setup with `T3 Code` mobile control, live **Antigravity Dual-Bucket Quotas**, **Agent Desktop**, **Flow / Colab** probes, and accurate **`$10 / $40 / $50 / $100` Cloud Credit calibration**.
+This guide walks any new user from a fresh `git clone` to a fully running **Google AI Pro Maximizer** setup with `Paseo` mobile control, live **Antigravity Dual-Bucket Quotas**, **Agent Desktop**, **Flow / Colab** probes, and accurate **`$10 / $40 / $50 / $100` Cloud Credit calibration**.
 
 ---
 
@@ -15,8 +15,8 @@ This guide walks any new user from a fresh `git clone` to a fully running **Goog
 ## 2. Clone & Bootstrap
 
 ```bash
-git clone https://github.com/IMYin/google-ultra-maximizer.git
-cd google-ultra-maximizer
+git clone https://github.com/YOUR_ORG/google-pro-maximizer.git
+cd google-pro-maximizer
 ```
 
 ### Minimal Install (Core Cockpit + Burn Advisor + CLI)
@@ -25,7 +25,7 @@ cd google-ultra-maximizer
 ```
 
 ### Full Stack Install (Recommended)
-Installs `ultra`/`fleet` CLI + `pingdotgg/t3code` + `Aoike123/agy-lens` + `vercel-labs/agent-desktop` + `antigravity-usage` + `caronc/apprise` + Matt Pocock engineering skills:
+Installs `ultra`/`fleet` CLI + `getpaseo/paseo` + `Aoike123/agy-lens` + `vercel-labs/agent-desktop` + `antigravity-usage` + `caronc/apprise` + Matt Pocock engineering skills:
 ```bash
 # If you use an outbound proxy (e.g. Clash/Shadowrocket), export it first:
 # export HTTP_PROXY=http://127.0.0.1:1082 HTTPS_PROXY=http://127.0.0.1:1082 NO_PROXY=127.0.0.1,localhost
@@ -34,7 +34,7 @@ Installs `ultra`/`fleet` CLI + `pingdotgg/t3code` + `Aoike123/agy-lens` + `verce
 ```
 
 > **Using an External SSD on macOS?**
-> Set `export FLEET_WORKSPACE_ROOT=/Volumes/YourSSD` before running `./scripts/bootstrap.sh`. Keep heavy `t3code-home`, `worktrees`, and `npm-global` directories on your external disk while logs stay safely in `~/.config/`.
+> Set `export FLEET_WORKSPACE_ROOT=/Volumes/YourSSD` before running `./scripts/bootstrap.sh`. Keep heavy `paseo-home`, `worktrees`, and `npm-global` directories on your external disk while logs stay safely in `~/.config/`.
 
 ---
 
@@ -49,40 +49,24 @@ Google Cloud Billing CLI does not expose promotional Developer Program credit ba
 
 ---
 
-## 4. Connect Your Phone with T3 Code (`pingdotgg/t3code`)
+## 4. Connect Your Phone with Paseo (`getpaseo/paseo`)
 
-1. Start/configure remote relay:
+1. Ensure the Paseo daemon is running and its bundled Web UI is enabled:
    ```bash
-   t3 up --connect --lan
+   paseo daemon start
+   paseo daemon config set features.webUi.enabled true   # first time only, then restart
+   paseo daemon restart
    ```
-   *(On macOS with `T3CODE_HOME` on an external SSD, if `launchd` hits `EX_CONFIG 78`, run **`ultra fix-t3-service`** once!)*
-2. Enable **Antigravity** on the T3 server (`~/.t3/userdata/settings.json` or `$T3CODE_HOME/userdata/settings.json`):
-   ```json
-   {
-     "providerInstances": {
-       "antigravity": {
-         "driver": "antigravity",
-         "enabled": true,
-         "config": {
-           "enabled": true,
-           "authMethod": "oauth-personal",
-           "binaryPath": "agy"
-         }
-       }
-     }
-   }
-   ```
-   Then restart T3 (`t3 service restart` or `ultra fix-t3-service` on external SSD macOS).
-3. On your iPhone / Android **T3 Code** app (or `https://app.t3.codes`):
-   - Sign in using the **exact same Google login** (not Apple Hide-My-Email).
-   - Tap **Settings → Environments → `+` (top-right)** to connect to your host via **T3 Connect** (or scan the LAN QR code at `http://<YOUR_LAN_IP>:3773/pair`).
-   - On your Mac browser, T3 pairing tokens are **single-use per browser**: run **`ultra t3-pair`** (or click **`🔑 Auto-Pair ↗`** on the T3 Code card in `http://127.0.0.1:7788`) whenever opening T3 Code in a fresh browser profile.
+2. Open the self-hosted Web UI at `http://127.0.0.1:6767/`. Paseo auto-detects installed agent CLIs; confirm **Antigravity** shows as an available provider (Paseo drives it through your existing `agy` CLI over ACP — make sure `agy` is signed in). The Fleet-Hub `paseo` card turns 🟢 once the daemon is reachable.
+3. On your iPhone / Android **Paseo** app:
+   - Open **Settings → your host → Pair Device** (or click **`🔑 Paseo ↗`** on the Paseo card in `http://127.0.0.1:7788`, or run **`pro paseo-pair`**), then scan the device QR shown by the daemon.
+   - Direct pairing over LAN / Tailscale keeps everything on your own network; the end-to-end encrypted relay is optional and **off by default** (privacy).
 
 ---
 
 ## 5. [Optional] Add Unattended Bot Sentinels with OpenMausBot (`milind-soni/OpenMausBot`)
 
-Because **T3 Code (`:3773`)** already covers mobile coding, live diffs, Mac GUI control, and tool approvals, **most solo developers do not need OpenMausBot running**. Enable this optional add-on only if you want unattended scheduled routines or a 24/7 containerized BYO Linux VPS:
+Because **Paseo (`:6767`)** already covers mobile coding, live diffs, Mac GUI control, and tool approvals, **most solo developers do not need OpenMausBot running**. Enable this optional add-on only if you want unattended scheduled routines or a 24/7 containerized BYO Linux VPS:
 
 1. Install & launch OpenMausBot (on macOS, `OpenMausBot.app` owns `This computer` & iPhone QR pairing):
    ```bash
@@ -104,13 +88,13 @@ Because **T3 Code (`:3773`)** already covers mobile coding, live diffs, Mac GUI 
 
 On macOS, Accessibility (`AX`) permissions are evaluated per **launching host app**:
 1. Run `agent-desktop permissions --guide` inside the **Terminal** or **IDE** (e.g., Antigravity / VS Code / Cursor) where your agents run.
-2. In **System Settings → Privacy & Security → Accessibility**, toggle ON both your launching app **and** the `agent-desktop` binary (plus `t3` if background T3 agents also control desktop apps).
+2. In **System Settings → Privacy & Security → Accessibility**, toggle ON both your launching app **and** the `agent-desktop` binary (plus `paseo` if background Paseo agents also control desktop apps).
 3. Verify from that same terminal/IDE:
    ```bash
    agent-desktop status
    agent-desktop snapshot --surface dock -i --compact
    ```
-   Once granted, both **T3 Code** and optional OpenMausBot bots can automate signed-in desktop Chrome (`gemini-web-research`) for Gemini Deep Research and zero-cost AI Studio web audits.
+   Once granted, both **Paseo** and optional OpenMausBot bots can automate signed-in desktop Chrome (`gemini-web-research`) for Gemini Deep Research and zero-cost AI Studio web audits.
 
 ---
 
@@ -129,7 +113,7 @@ On macOS, Accessibility (`AX`) permissions are evaluated per **launching host ap
 ## 8. Daily Operating Rhythm to Maximize Ultra Value
 
 1. **Morning 5h Warmup**: Run `ultra wakeup` (or schedule a `08:00` cron) so your **5-hour Claude Opus 5.5 / Sonnet 5.5** clock starts early (`08:00`, `13:00`, `18:00` = 3 full cycles/day).
-2. **Work Primarily in T3 Code + `:7788` Cockpit**: Check `http://127.0.0.1:7788` or `ultra status`:
-   - Route coding/review threads in **T3 Code** onto **Claude 5.5** whenever its 5h pool is `100%` and Gemini weekly `< 40%`.
+2. **Work Primarily in Paseo + `:7788` Cockpit**: Check `http://127.0.0.1:7788` or `ultra status`:
+   - Route coding/review threads in **Paseo** onto **Claude 5.5** whenever its 5h pool is `100%` and Gemini weekly `< 40%`.
    - Drain expiring **Flow credits** and **Colab CU** during the last week of each month.
    - Run **Batch API** (50% discount) around the 24th if Paid API / GCP credits remain unused.

@@ -1,4 +1,4 @@
-"""Open-source wheel health probes (t3code, openmausbot, agent-desktop, agy-lens, apprise) and 5h wakeup helper."""
+"""Open-source wheel health probes (paseo, openmausbot, agent-desktop, agy-lens, apprise) and 5h wakeup helper."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ _BRIDGE_TS = 0.0
 _BRIDGE_DATA: list[dict[str, Any]] | None = None
 BRIDGE_TTL_SEC = 120.0
 
-GITHUB_REPO = "IMYin/google-ultra-maximizer"
+GITHUB_REPO = "YOUR_ORG/google-pro-maximizer"
 GITHUB_REPO_URL = f"https://github.com/{GITHUB_REPO}"
 _STAR_LOCK = threading.Lock()
 _STAR_TS = 0.0
@@ -33,22 +33,20 @@ _STAR_CACHE: dict[str, Any] | None = None
 STAR_TTL_SEC = 300.0
 
 
-def _resolve_t3_binary() -> Path | None:
-    t3_bin = resolve_tool_bin("t3")
-    if t3_bin is not None:
-        return t3_bin
-    versions_dir = WORKSPACE_ROOT / "tools" / "t3code-home" / "runtime" / "versions"
-    if versions_dir.exists():
-        candidates = sorted((p / "t3" for p in versions_dir.iterdir() if p.is_dir() and (p / "t3").is_file()), reverse=True)
-        if candidates:
-            return candidates[0]
+def _resolve_paseo_binary() -> Path | None:
+    paseo_bin = resolve_tool_bin("paseo")
+    if paseo_bin is not None:
+        return paseo_bin
+    candidate = Path.home() / ".local" / "bin" / "paseo"
+    if candidate.exists() and os.access(candidate, os.X_OK):
+        return candidate
     return None
 
 
-def probe_t3code(secrets: RuntimeSecrets) -> dict[str, Any]:
-    """Check t3code CLI & local server availability."""
-    t3_bin = _resolve_t3_binary()
-    url = secrets.t3code_url.rstrip("/")
+def probe_paseo(secrets: RuntimeSecrets) -> dict[str, Any]:
+    """Check Paseo CLI & local daemon/Web UI availability (multi-agent orchestration control plane)."""
+    paseo_bin = _resolve_paseo_binary()
+    url = secrets.paseo_url.rstrip("/")
     listening = False
     try:
         req = urllib.request.Request(url, method="HEAD")
@@ -59,54 +57,57 @@ def probe_t3code(secrets: RuntimeSecrets) -> dict[str, Any]:
     except (urllib.error.URLError, TimeoutError, OSError):
         listening = False
 
-    if not t3_bin and not listening:
+    if not paseo_bin and not listening:
         return {
-            "id": "t3code",
-            "name": "T3 Code (多Agent移动端/Web控制台)",
-            "name_en": "T3 Code (Mobile/Web Worktree IDE)",
-            "repo": "pingdotgg/t3code",
+            "id": "paseo",
+            "name": "Paseo (多Agent 桌面/手机/Web 控制台)",
+            "name_en": "Paseo (Multi-Agent Desktop/Mobile/Web)",
+            "repo": "getpaseo/paseo",
             "tone": "muted",
             "status": "未安装",
             "status_en": "Not Installed",
-            "detail": "替代自研 Telegram 交互，原生管理 Antigravity/Claude/Codex + Worktree + 手机端审批",
-            "detail_en": "Mobile/Web coding & live Git worktree diffs for Antigravity, Claude Code, and Codex",
+            "detail": "开源 agentic 开发环境：编排 Claude/Codex/Antigravity，多 worktree 并行 + 手机/Web 遥控",
+            "detail_en": "Open agentic dev env: orchestrate Claude/Codex/Antigravity with parallel worktrees & mobile/web control",
             "action_url": "",
             "cli_installed": False,
         }
 
-    connect_note = "本地 127.0.0.1:3773 就绪（运行 `t3 up` 开启手机远程 / T3 Connect）"
-    connect_note_en = "Local 127.0.0.1:3773 ready (run `t3 up` for T3 Connect remote relay)"
-    if t3_bin and listening:
+    connect_note = f"本地 {url} Web UI 就绪（`paseo daemon start` 开启）"
+    connect_note_en = f"Local {url} Web UI ready (run `paseo daemon start`)"
+    if paseo_bin and listening:
         try:
             proc = subprocess.run(
-                wrap_cmd([str(t3_bin), "status", "--json"]),
+                wrap_cmd([str(paseo_bin), "status", "--json"]),
                 capture_output=True,
                 text=True,
                 timeout=4,
             )
             if proc.returncode == 0 and "{" in proc.stdout:
-                st = json.loads(proc.stdout)
-                if (st.get("connect") or {}).get("enabled"):
-                    connect_note = "T3 Connect 远程中继已开启 · 手机与桌面实时同步"
-                    connect_note_en = "T3 Connect QUIC relay active · Mobile & Desktop synced"
-                elif (st.get("lan") or {}).get("enabled"):
-                    connect_note = "LAN / Tailscale 局域网直连已开启"
-                    connect_note_en = "LAN / Tailscale direct access active"
+                st = json.loads(proc.stdout[proc.stdout.index("{"):])
+                provs = {
+                    str(p.get("provider")): bool(p.get("available"))
+                    for p in (st.get("providers") or [])
+                    if isinstance(p, dict)
+                }
+                ready = [k for k, v in provs.items() if v]
+                if ready:
+                    connect_note = f"Paseo 运行中 · 已就绪 provider：{', '.join(ready)}"
+                    connect_note_en = f"Paseo running · providers ready: {', '.join(ready)}"
         except (subprocess.SubprocessError, OSError, json.JSONDecodeError):
             pass
 
     return {
-        "id": "t3code",
-        "name": "T3 Code (pingdotgg/t3code)",
-        "name_en": "T3 Code (pingdotgg/t3code)",
-        "repo": "pingdotgg/t3code",
+        "id": "paseo",
+        "name": "Paseo (getpaseo/paseo)",
+        "name_en": "Paseo (getpaseo/paseo)",
+        "repo": "getpaseo/paseo",
         "tone": "live" if listening else "warn",
         "status": f"🟢 运行中 ({url})" if listening else "🟡 已安装 · 服务未启动",
         "status_en": f"🟢 Running ({url})" if listening else "🟡 Installed · Stopped",
         "detail": connect_note,
         "detail_en": connect_note_en,
         "action_url": url if listening else "",
-        "cli_installed": bool(t3_bin),
+        "cli_installed": bool(paseo_bin),
     }
 
 
@@ -282,13 +283,13 @@ def collect_bridge_statuses(secrets: RuntimeSecrets, force: bool = False) -> lis
             return _BRIDGE_DATA
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-        f_t3 = pool.submit(probe_t3code, secrets)
+        f_paseo = pool.submit(probe_paseo, secrets)
         f_maus = pool.submit(probe_openmausbot, secrets)
         f_lens = pool.submit(probe_agy_lens)
         f_ad = pool.submit(probe_agent_desktop)
         f_not = pool.submit(probe_notifier_wheel, secrets)
         items = [
-            f_t3.result(),
+            f_paseo.result(),
             f_maus.result(),
             f_lens.result(),
             f_ad.result(),
@@ -304,7 +305,7 @@ def run_wakeup_trigger() -> tuple[bool, str]:
     """Trigger model warmup / 5-hour rolling window check via antigravity-usage if signed in."""
     au_bin = resolve_tool_bin("antigravity-usage")
     if au_bin is None:
-        return False, "未安装 antigravity-usage，请使用 T3 Code 或 Antigravity 发一条轻提示词开启 5h 窗口"
+        return False, "未安装 antigravity-usage，请使用 Paseo 或 Antigravity 发一条轻提示词开启 5h 窗口"
     try:
         proc = subprocess.run(
             wrap_cmd([str(au_bin), "wakeup"]),
@@ -320,35 +321,34 @@ def run_wakeup_trigger() -> tuple[bool, str]:
         return False, f"wakeup 执行异常: {exc}"
 
 
-def create_t3_pair_link(secrets: RuntimeSecrets) -> tuple[bool, str, str]:
-    """Mint a single-use T3 Code pairing URL on the running local server."""
-    t3_bin = _resolve_t3_binary()
-    if t3_bin is None:
-        return False, "未找到 `t3` CLI", ""
-
-    url = secrets.t3code_url.rstrip("/")
-    env = os.environ.copy()
-    env["NO_PROXY"] = "127.0.0.1,localhost"
-    env["no_proxy"] = "127.0.0.1,localhost"
-
-    cmd = [str(t3_bin), "pair", "--ttl", "1h", "--label", "Fleet-Hub Browser"]
-    t3_home_env = os.environ.get("T3CODE_HOME")
-    t3_home = Path(t3_home_env) if t3_home_env else (WORKSPACE_ROOT / "tools" / "t3code-home")
-    if t3_home.exists():
-        env["T3CODE_HOME"] = str(t3_home)
-        cmd.extend(["--base-dir", str(t3_home)])
+def create_paseo_pair_link(secrets: RuntimeSecrets) -> tuple[bool, str, str]:
+    """Open the Paseo Web UI; return a phone pairing URL when relay pairing is available."""
+    paseo_bin = _resolve_paseo_binary()
+    url = secrets.paseo_url.rstrip("/")
+    if paseo_bin is None:
+        return False, "未找到 `paseo` CLI", ""
 
     try:
-        proc = subprocess.run(wrap_cmd(cmd), capture_output=True, text=True, timeout=15, env=env)
+        proc = subprocess.run(
+            wrap_cmd([str(paseo_bin), "pair", "--json"]),
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
         out = (proc.stdout or proc.stderr or "").strip()
-        tok_match = re.search(r"#token=([A-Za-z0-9_-]+)", out) or re.search(r"(?im)^\s*Token:\s*([A-Za-z0-9_-]+)", out)
-        if tok_match:
-            token = tok_match.group(1)
-            return proc.returncode == 0, out or f"Token: {token}", f"{url}/pair#token={token}"
-        url_match = re.search(r"https?://[^\s]+/pair#token=[A-Za-z0-9_-]+", out)
-        return proc.returncode == 0, out or f"exit={proc.returncode}", (url_match.group(0) if url_match else "")
+        try:
+            data = json.loads(out[out.index("{"):]) if "{" in out else {}
+        except json.JSONDecodeError:
+            data = {}
+        if data.get("code") == "RELAY_DISABLED":
+            # Relay stays off by design (privacy); the local Web UI handles in-app pairing.
+            return True, "Paseo 中继未开启（保护隐私）；已打开本地 Web UI，可在 Settings→Pair Device 配对", url
+        pair_url = str(data.get("url") or data.get("pairingUrl") or data.get("link") or "")
+        if pair_url:
+            return True, out, pair_url
+        return True, out or "已打开 Paseo Web UI", url
     except (subprocess.SubprocessError, OSError) as exc:
-        return False, f"生成 T3 配对码失败: {exc}", ""
+        return False, f"生成 Paseo 配对链接失败: {exc}", ""
 
 
 def _starred_api_path(repository: str) -> str | None:

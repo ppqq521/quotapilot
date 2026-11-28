@@ -3,7 +3,7 @@ name: ultra-quota-advisor
 description: Query Google AI Pro Maximizer (`pro status --json`) before picking models, dispatching worktrees, triggering `gflow-cli`, or offloading jobs to `colab run --gpu L4`, so available quota is used without surprise spend.
 ---
 
-# Pro Quota Advisor (`pro` + `OpenMausBot` + `T3 Code`)
+# Pro Quota Advisor (`pro` + `OpenMausBot` + `Paseo`)
 
 You operate inside a **Google AI Pro Maximizer (`Fleet-Hub`)** workspace. The account may expose different models and quota windows from Ultra, so never assume a pool exists. Read live telemetry and the pre-computed `routing` verdict first.
 
@@ -38,6 +38,6 @@ Use `pools`, `routing`, and `advisor` directly. A missing pool, `null` percentag
    - Offload heavy GPU work, then stop ephemeral sessions and confirm zero active billing.
 6. **AI Studio**
    - The current card is a reset clock, not a live usage balance.
-7. **Worktree / T3 Code**
+7. **Worktree / Paseo**
    - Use isolated worktrees for multi-file changes.
    - Never push, migrate databases, dispatch CI, or incur cloud spend without explicit approval.

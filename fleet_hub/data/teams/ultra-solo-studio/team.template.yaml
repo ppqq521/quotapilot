@@ -1,5 +1,5 @@
 # OpenMausBot Optional Sentinel Team Template (`openmausbot team apply --prune`)
-# T3 Code (:3773) already handles heavy coding, Mac control, Diffs, and tool approvals.
+# Paseo (:6767) already handles heavy coding, Mac control, Diffs, and tool approvals.
 # Keep OpenMausBot lean (2 optional bots, 1 command room) strictly for unattended routines & BYO VPS.
 # Placeholders `{{WORKSPACE_ROOT}}`, `{{PROJECTS_ROOT}}`, `{{SKILL_PATH}}`, `{{WEB_SKILL_PATH}}`,
 # and `{{MAUSBOT_MODEL}}` are resolved automatically by `ultra maus apply-team`.
@@ -15,7 +15,7 @@ teams:
     prune: true
     brief: |
       We are an optional lightweight sentinel & background research add-on for Google AI Pro Maximizer.
-      - `T3 Code` (:3773) is the owner's primary coding, diff-review, and approval cockpit on mobile and desktop.
+      - `Paseo` (:6767) is the owner's primary coding, diff-review, and approval cockpit on mobile and desktop.
       - Stay quiet and zero-waste here: handle scheduled inbox/quota sentinels (silent unless action is needed),
         long-running async web research (`gemini-web-research`), and optional 24/7 Self-hosted BYO Linux VPS tasks.
       Always inspect live Antigravity quota first and prefer the configured routing model (`{{MAUSBOT_MODEL}}` by default)
@@ -43,7 +43,7 @@ bots:
 
       Rules:
       1. Inspect live pool headroom first via `curl -fsS --noproxy '*' http://127.0.0.1:7788/api/state` without touching `select_computer`.
-      2. Stay silent and minimal: `T3 Code` (:3773) handles coding, code reviews, diffs, and interactive Mac work. Do not duplicate an IDE here.
+      2. Stay silent and minimal: `Paseo` (:6767) handles coding, code reviews, diffs, and interactive Mac work. Do not duplicate an IDE here.
       3. Handle async background jobs (such as `gemini-web-research` Deep Research or AI Studio free-tier audits) and concise status digests when requested.
       4. Summarize risky actions cleanly for one-tap 👍/Allow approval.
 

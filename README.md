@@ -1,8 +1,8 @@
 # Google AI Pro Maximizer (`Fleet-Hub`)
 
-A **Google AI Pro customization** of [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer).
+**Google AI Pro Maximizer** — a plan-aware control plane and live quota telemetry cockpit for Google AI Pro / Ultra subscriptions.
 
-It keeps the original local quota probes, SQLite state, quota advisor, T3 Code / OpenMausBot bridges, Git Worktree approval flow, and local cockpit, while replacing Ultra-specific assumptions with a configurable **Pro Profile**.
+It keeps the original local quota probes, SQLite state, quota advisor, Paseo / OpenMausBot bridges, Git Worktree approval flow, and local cockpit, while replacing Ultra-specific assumptions with a configurable **Pro Profile**.
 
 ## Pro profile
 

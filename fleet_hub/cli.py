@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from fleet_hub.approval_md import render_approval_center
-from fleet_hub.bridges import collect_bridge_statuses, create_t3_pair_link, run_wakeup_trigger
+from fleet_hub.bridges import collect_bridge_statuses, create_paseo_pair_link, run_wakeup_trigger
 from fleet_hub.config import detect_ai_hub, load_secrets
 from fleet_hub.daemon import register_delivery, run_daemon, scan_once
 from fleet_hub.db import FleetDB
@@ -20,7 +20,7 @@ from fleet_hub.mausbot_bridge import (
     rebalance_openmausbot_models,
 )
 from fleet_hub.notifier import send_test_message
-from fleet_hub.service_manager import fix_t3_macos_service, init_workspace, manage_service
+from fleet_hub.service_manager import init_workspace, manage_service
 from fleet_hub.telemetry import collect_cockpit_snapshot, invalidate_telemetry_cache, sync_gcp_credits_live
 from fleet_hub.worktree import approve_task, create_isolated_worktree, request_revision, resolve_repo_map
 
@@ -186,12 +186,6 @@ def cmd_service(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
-def cmd_fix_t3(_args: argparse.Namespace) -> int:
-    ok, msg = fix_t3_macos_service()
-    print(msg)
-    return 0 if ok else 1
-
-
 def cmd_sync_gcp(_args: argparse.Namespace) -> int:
     ok, msg, parsed = sync_gcp_credits_live(FleetDB(), login_mode=False)
     print(json.dumps({"ok": ok, "message": msg, "data": parsed}, ensure_ascii=False, indent=2))
@@ -216,9 +210,9 @@ def cmd_maus(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
-def cmd_t3_pair(_args: argparse.Namespace) -> int:
+def cmd_paseo_pair(_args: argparse.Namespace) -> int:
     secrets = load_secrets()
-    ok, msg, pair_url = create_t3_pair_link(secrets)
+    ok, msg, pair_url = create_paseo_pair_link(secrets)
     print(pair_url or msg)
     return 0 if ok else 1
 
@@ -256,7 +250,7 @@ def main() -> int:
     p_status.add_argument("--privacy", action="store_true", help="Mask emails and home paths")
     p_status.set_defaults(func=cmd_status)
 
-    p_doc = sub.add_parser("doctor", help="Check installed open-source wheels (t3, agy-lens, agent-desktop, apprise)")
+    p_doc = sub.add_parser("doctor", help="Check installed open-source wheels (paseo, agy-lens, agent-desktop, apprise)")
     p_doc.set_defaults(func=cmd_doctor)
 
     p_wake = sub.add_parser("wakeup", help="Warm up Antigravity 5h rolling quota window")
@@ -308,9 +302,6 @@ def main() -> int:
     p_svc.add_argument("action", choices=["install", "status", "restart", "uninstall"])
     p_svc.set_defaults(func=cmd_service)
 
-    p_t3 = sub.add_parser("fix-t3-service", help="Repair macOS T3 Code LaunchAgent when T3CODE_HOME is on external SSD")
-    p_t3.set_defaults(func=cmd_fix_t3)
-
     p_gcp = sub.add_parser("sync-gcp-credits", help="Headlessly read active GCP Billing Credits table (incl. VPS/API deductions)")
     p_gcp.set_defaults(func=cmd_sync_gcp)
 
@@ -321,8 +312,8 @@ def main() -> int:
     p_maus.add_argument("action", choices=["install", "status", "restart", "uninstall", "apply-team", "pair"])
     p_maus.set_defaults(func=cmd_maus)
 
-    p_t3p = sub.add_parser("t3-pair", help="Mint a fresh one-time browser pairing URL for T3 Code")
-    p_t3p.set_defaults(func=cmd_t3_pair)
+    p_paseo = sub.add_parser("paseo-pair", help="Open Paseo Web UI / mint a phone pairing link")
+    p_paseo.set_defaults(func=cmd_paseo_pair)
 
     p_reb = sub.add_parser("rebalance", help="Route idle OpenMausBot bots across quota pools using live telemetry")
     p_reb.add_argument("--dry-run", action="store_true", help="Preview model switches without applying")

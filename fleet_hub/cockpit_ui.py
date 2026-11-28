@@ -8,12 +8,12 @@ from typing import Any
 
 from .config import RuntimeSecrets, redact_path
 
-GITHUB_REPO_URL = "https://github.com/IMYin/google-ultra-maximizer"
+GITHUB_REPO_URL = "https://github.com/YOUR_ORG/google-pro-maximizer"
 
 STRINGS: dict[str, dict[str, str]] = {
     "zh": {
-        "page_title": "Google AI Ultra Maximizer · 算力统筹驾驶舱",
-        "subtitle": "核心双轮：T3 Code 移动编程/审批 (:3773) + Fleet-Hub 7 池遥测与合入闸门 (:7788) · 可选扩展：OpenMausBot (:8799)",
+        "page_title": "Google AI Pro Maximizer · 算力统筹驾驶舱",
+        "subtitle": "核心双轮：Paseo 移动编程/审批 (:6767) + Fleet-Hub 7 池遥测与合入闸门 (:7788) · 可选扩展：OpenMausBot (:8799)",
         "triage": "分诊",
         "triage_paid": "Paid Gemini",
         "triage_rules": "0-Token 规则",
@@ -31,7 +31,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_privacy_on": "截图脱敏",
         "btn_privacy_off": "取消脱敏",
         "open_maus": "OpenMausBot ↗",
-        "open_t3": "T3 Code ↗",
+        "open_paseo": "Paseo ↗",
         "sec_routing": "当下最优算力路由决策 (Next Best Move)",
         "lbl_rec_coding": "推荐编码模型",
         "lbl_rec_triage": "推荐调度/巡检",
@@ -68,7 +68,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_flow_cap": "Flow 月度基础积分（用于进度条）",
         "lbl_colab_cap": "Colab 月度 CU 基数（用于进度条）",
         "lbl_model": "默认分诊模型",
-        "lbl_t3": "T3 Code 控制台地址",
+        "lbl_paseo": "Paseo 控制台地址",
         "lbl_maus": "OpenMausBot Harness 地址",
         "lbl_vps": "BYO Linux VPS SSH 别名（OpenMausBot Self-hosted VPS）",
         "sync_maus_team": "同步 Ultra 部门包",
@@ -89,7 +89,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "shortcuts_hint": "快捷键：R 刷新 · S 校准 · Esc 关闭弹窗",
         "btn_star": "Star",
         "btn_starred": "已 Star",
-        "star_prompt_title": "觉得 Google AI Ultra Maximizer 好用吗？",
+        "star_prompt_title": "觉得 Google AI Pro Maximizer 好用吗？",
         "star_prompt_desc": "给 GitHub 仓库点亮一颗 Star 支持开源迭代，点完有惊喜散花 ✨",
         "star_cta": "一键点亮 Star",
         "star_starring": "正在点亮…",
@@ -99,8 +99,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "star_thanks_desc": "祝你每天榨干双 5h 池与全部 Ultra 算力额度！",
     },
     "en": {
-        "page_title": "Google AI Ultra Maximizer · Telemetry & Governance Cockpit",
-        "subtitle": "Core Stack: T3 Code Mobile Coding & Approvals (:3773) + Fleet-Hub 7-Pool Telemetry & Merge Gate (:7788) · Optional: OpenMausBot (:8799)",
+        "page_title": "Google AI Pro Maximizer · Telemetry & Governance Cockpit",
+        "subtitle": "Core Stack: Paseo Mobile Coding & Approvals (:6767) + Fleet-Hub 7-Pool Telemetry & Merge Gate (:7788) · Optional: OpenMausBot (:8799)",
         "triage": "Triage",
         "triage_paid": "Paid Gemini",
         "triage_rules": "0-Token Rules",
@@ -118,7 +118,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_privacy_on": "Mask",
         "btn_privacy_off": "Unmask",
         "open_maus": "OpenMausBot ↗",
-        "open_t3": "T3 Code ↗",
+        "open_paseo": "Paseo ↗",
         "sec_routing": "Next Best Routing Move",
         "lbl_rec_coding": "Coding Model",
         "lbl_rec_triage": "Router / Triage",
@@ -155,7 +155,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_flow_cap": "Flow Monthly Baseline Credits",
         "lbl_colab_cap": "Colab Monthly Baseline CU",
         "lbl_model": "Triage Model",
-        "lbl_t3": "T3 Code URL",
+        "lbl_paseo": "Paseo URL",
         "lbl_maus": "OpenMausBot Harness URL",
         "lbl_vps": "BYO Linux VPS SSH Alias (OpenMausBot Self-hosted VPS)",
         "sync_maus_team": "Sync Ultra Bots",
@@ -176,14 +176,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "shortcuts_hint": "Shortcuts: R Refresh · S Calibrate · Esc Close Modal",
         "btn_star": "Star",
         "btn_starred": "Starred",
-        "star_prompt_title": "Enjoying Google AI Ultra Maximizer?",
+        "star_prompt_title": "Enjoying Google AI Pro Maximizer?",
         "star_prompt_desc": "Give us a star on GitHub to help the project grow!",
         "star_cta": "Star on GitHub",
         "star_starring": "Starring…",
         "star_open_gh": "Open GitHub ↗",
         "star_dismiss": "Dismiss",
         "star_thanks_title": "Thanks for the star! 🎉",
-        "star_thanks_desc": "It really helps Google AI Ultra Maximizer grow.",
+        "star_thanks_desc": "It really helps Google AI Pro Maximizer grow.",
     },
 }
 
@@ -296,8 +296,8 @@ def render_cockpit_page(
     maus_cli_live = bool(maus_live and maus_bridge.get("cli_installed", True))
     maus_rebalance_ready = bool(maus_cli_live and maus_bridge.get("bot_count") != 0)
 
-    t3_bridge = next((b for b in bridges if b.get("id") == "t3code"), None)
-    t3_live = bool(t3_bridge and t3_bridge.get("tone") == "live")
+    paseo_bridge = next((b for b in bridges if b.get("id") == "paseo"), None)
+    paseo_live = bool(paseo_bridge and paseo_bridge.get("tone") == "live")
 
     roi_pill = ""
     monthly_price = float(runtime.subscription_monthly_usd or 0.0)
@@ -346,14 +346,14 @@ def render_cockpit_page(
                 f'<button class="btn primary sm" type="submit">⚡ {html.escape(t["btn_wakeup"])}</button>'
                 f"</form>"
             )
-            if t3_live:
+            if paseo_live:
                 verdict_action_btns.append(
-                    f'<a class="btn sm" href="{html.escape(runtime.t3code_url)}" target="_blank" rel="noreferrer">📱 {html.escape(t["open_t3"])}</a>'
+                    f'<a class="btn sm" href="{html.escape(runtime.paseo_url)}" target="_blank" rel="noreferrer">📱 {html.escape(t["open_paseo"])}</a>'
                 )
         else:
-            if t3_live:
+            if paseo_live:
                 verdict_action_btns.append(
-                    f'<a class="btn primary sm" href="{html.escape(runtime.t3code_url)}" target="_blank" rel="noreferrer">📱 {html.escape(t["open_t3"])}</a>'
+                    f'<a class="btn primary sm" href="{html.escape(runtime.paseo_url)}" target="_blank" rel="noreferrer">📱 {html.escape(t["open_paseo"])}</a>'
                 )
             if wakeup_ready:
                 verdict_action_btns.append(
@@ -537,11 +537,11 @@ def render_cockpit_page(
 
     # Ecosystem Wheels (symmetrical 6+6 + 4+4+4 bento; demote optional OpenMausBot when off)
     if maus_live:
-        wheel_order = {"t3code": 0, "openmausbot": 1, "agy_lens": 2, "agent_desktop": 3, "apprise": 4}
-        wide_wheels = {"t3code", "openmausbot"}
+        wheel_order = {"paseo": 0, "openmausbot": 1, "agy_lens": 2, "agent_desktop": 3, "apprise": 4}
+        wide_wheels = {"paseo", "openmausbot"}
     else:
-        wheel_order = {"t3code": 0, "agy_lens": 1, "agent_desktop": 2, "apprise": 3, "openmausbot": 4}
-        wide_wheels = {"t3code", "agy_lens"}
+        wheel_order = {"paseo": 0, "agy_lens": 1, "agent_desktop": 2, "apprise": 3, "openmausbot": 4}
+        wide_wheels = {"paseo", "agy_lens"}
     ordered_bridges = sorted(bridges, key=lambda b: wheel_order.get(str(b.get("id") or ""), 99))
     bridge_cards = []
     for b in ordered_bridges:
@@ -597,10 +597,10 @@ def render_cockpit_page(
                     f'<button type="submit" class="btn xs">🤖 {html.escape(t["sync_maus_team"])}</button>'
                     f"</form></div>"
                 )
-        elif b_id == "t3code" and b.get("tone") == "live" and b.get("cli_installed", True):
+        elif b_id == "paseo" and b.get("tone") == "live" and b.get("cli_installed", True):
             bridge_extra = (
                 f'<div class="card-actions">'
-                f'<form method="POST" action="/api/t3-pair" target="_blank" style="margin:0">'
+                f'<form method="POST" action="/api/paseo-pair" target="_blank" style="margin:0">'
                 f'{state_inputs}'
                 f'<button type="submit" class="btn xs primary">🔑 {html.escape(t["pair_maus"])}</button>'
                 f"</form></div>"
@@ -1037,7 +1037,7 @@ def render_cockpit_page(
         <span id="topStarIcon">☆</span> <span id="topStarLabel">{html.escape(t['btn_star'])}</span>
       </button>
       {(f'<a class="btn ghost" href="{html.escape(runtime.openmausbot_url)}" target="_blank" rel="noreferrer">🤖 {html.escape(t["open_maus"])}</a>' if maus_live else '')}
-      {(f'<a class="btn ghost" href="{html.escape(runtime.t3code_url)}" target="_blank" rel="noreferrer">📱 {html.escape(t["open_t3"])}</a>' if t3_live else '')}
+      {(f'<a class="btn ghost" href="{html.escape(runtime.paseo_url)}" target="_blank" rel="noreferrer">📱 {html.escape(t["open_paseo"])}</a>' if paseo_live else '')}
       <form method="POST" action="/api/refresh-telemetry" data-async="1" style="margin:0">
         {state_inputs}
         <button id="btnRefresh" class="btn" type="submit">🔄 {html.escape(t['btn_refresh'])}</button>
@@ -1163,8 +1163,8 @@ def render_cockpit_page(
         <input type="text" name="GEMINI_TRIAGE_MODEL" value="{html.escape(runtime.gemini_triage_model)}" />
       </div>
       <div class="field">
-        <label>{html.escape(t['lbl_t3'])}</label>
-        <input type="text" name="T3CODE_URL" value="{html.escape(runtime.t3code_url)}" />
+        <label>{html.escape(t['lbl_paseo'])}</label>
+        <input type="text" name="PASEO_URL" value="{html.escape(runtime.paseo_url)}" />
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_maus'])}</label>

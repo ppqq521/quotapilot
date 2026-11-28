@@ -1,8 +1,8 @@
 # Google AI Pro Maximizer (`Fleet-Hub`)
 
-基于 [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) 的 **Google AI Pro 定制版**。
+**Google AI Pro Maximizer** —— 面向 Google AI Pro / Ultra 订阅的计划感知控制面与实时额度驾驶舱。
 
-保留原项目的本地额度探针、SQLite 状态、Burn Advisor、T3 Code / OpenMausBot 集成、Git Worktree 审批流和本地驾驶舱；把 Ultra 专属的套餐假设改成可配置的 **Pro Profile**。
+保留原项目的本地额度探针、SQLite 状态、Burn Advisor、Paseo / OpenMausBot 集成、Git Worktree 审批流和本地驾驶舱；把 Ultra 专属的套餐假设改成可配置的 **Pro Profile**。
 
 ## Pro 版核心变化
 

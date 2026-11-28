@@ -152,8 +152,8 @@ def build_burn_recommendations(
                 "pool_en": "Claude 5.5 5h Rolling Pool",
                 "title": f"Claude Opus / Sonnet 5.5 还有 {c5_5h_pct:.0f}% 空转（{reset_txt}{c5_wk_note}）{gem_note}",
                 "title_en": f"Claude Opus / Sonnet 5.5 is {c5_5h_pct:.0f}% idle ({reset_en}{c5_wk_note_en}){gem_note_en}",
-                "action": "立即把编码、Review、重构线程在 T3 Code 或 Antigravity 切换到 Claude Opus 5.5，零损耗保护 Gemini 周池。",
-                "action_en": "Switch coding, reviews, and threads in T3 Code / Antigravity to Claude 5.5 to protect Gemini Weekly.",
+                "action": "立即把编码、Review、重构线程在 Paseo 或 Antigravity 切换到 Claude Opus 5.5，零损耗保护 Gemini 周池。",
+                "action_en": "Switch coding, reviews, and threads in Paseo / Antigravity to Claude 5.5 to protect Gemini Weekly.",
                 "command": "ultra wakeup",
             }
         )
@@ -175,7 +175,7 @@ def build_burn_recommendations(
                 "pool_en": f"AI {plan_label} Dual 5h + Weekly",
                 "title": title_zh,
                 "title_en": title_en,
-                "action": "当前账号同时具备 5h 与周滚动额度：可在 T3 Code 中并行使用 Gemini 与 Claude，兼顾高频刷新与周上限。",
+                "action": "当前账号同时具备 5h 与周滚动额度：可在 Paseo 中并行使用 Gemini 与 Claude，兼顾高频刷新与周上限。",
                 "action_en": "This account exposes both 5h and weekly windows—run Gemini and Claude threads in parallel while respecting both limits.",
                 "command": "ultra wakeup",
             }
@@ -331,7 +331,7 @@ def compute_routing_verdict(
     now: datetime | None = None,
     secrets: RuntimeSecrets | None = None,
 ) -> dict[str, Any]:
-    """Produce a deterministic, zero-token routing verdict for OpenMausBot, T3 Code, and UI."""
+    """Produce a deterministic, zero-token routing verdict for OpenMausBot, Paseo, and UI."""
     cur = now or datetime.now()
     profile = secrets or RuntimeSecrets(plan="ultra20", subscription_monthly_usd=199.99)
     plan_label = profile.plan_label
@@ -380,13 +380,13 @@ def compute_routing_verdict(
             c5_en = _fmt_dual_en(c5_5h_val, c5_wk_val, c5_eff_val)
             headline_zh = f"AI {plan_label} 双池充沛（Gemini {gem_zh} · Claude 5.5 {c5_zh}）"
             headline_en = f"AI {plan_label} Dual Pools Ready (Gemini {gem_en} · Claude 5.5 {c5_en})"
-            reason_zh = "两个主池均同时享有每 5 小时与 1 周滚动限额：T3 Code 可自由并行使用 Claude Opus 5.5 与 Gemini 4 Neon/Carbon。"
-            reason_en = "Both Gemini 4 and Claude 5.5 have healthy 5h + 7d weekly headroom—run heavy parallel threads in T3 Code."
+            reason_zh = "两个主池均同时享有每 5 小时与 1 周滚动限额：Paseo 可自由并行使用 Claude Opus 5.5 与 Gemini 4 Neon/Carbon。"
+            reason_en = "Both Gemini 4 and Claude 5.5 have healthy 5h + 7d weekly headroom—run heavy parallel threads in Paseo."
         else:
             headline_zh = f"AI {plan_label} 双 5h 滚动池全开（Gemini 4 {gem_eff_val:.0f}% · Claude 5.5 {c5_eff_val:.0f}%）"
             headline_en = f"AI {plan_label} Dual 5h Rolling Active (Gemini 4 {gem_eff_val:.0f}% · Claude 5.5 {c5_eff_val:.0f}%)"
-            reason_zh = "两个主池均每 5 小时独立刷新：T3 Code 可自由并行使用 Claude Opus 5.5 与 Gemini 4 Neon/Carbon。"
-            reason_en = "Both Gemini 4 and Claude 5.5 refresh every 5 hours independently—run heavy parallel threads in T3 Code."
+            reason_zh = "两个主池均每 5 小时独立刷新：Paseo 可自由并行使用 Claude Opus 5.5 与 Gemini 4 Neon/Carbon。"
+            reason_en = "Both Gemini 4 and Claude 5.5 refresh every 5 hours independently—run heavy parallel threads in Paseo."
     elif c5_eff_val is not None and c5_eff_val >= 40.0 and (gem_wk_val is None or gem_wk_val < 55.0):
         mode = "5h_harvest"
         coding_model = "antigravity/claude-opus-5-5"

@@ -1,4 +1,4 @@
-"""Unit tests for Google AI Ultra Maximizer (Fleet-Hub v2.0) + open-source hygiene checks."""
+"""Unit tests for Google AI Pro Maximizer (Fleet-Hub v2.0) + open-source hygiene checks."""
 
 from __future__ import annotations
 
@@ -346,7 +346,7 @@ class TestFleetHub(unittest.TestCase):
         urls = sec.all_notify_urls()
         self.assertEqual(urls, ["bark://token@host", "tgram://123:ABC/999"])
         bridges = collect_bridge_statuses(sec, force=True)
-        self.assertEqual({b["id"] for b in bridges}, {"t3code", "openmausbot", "agy_lens", "agent_desktop", "apprise"})
+        self.assertEqual({b["id"] for b in bridges}, {"paseo", "openmausbot", "agy_lens", "agent_desktop", "apprise"})
 
     def test_playwright_runtime_prefers_current_environment(self) -> None:
         current = Path("/current/python")
@@ -469,12 +469,12 @@ class TestFleetHub(unittest.TestCase):
                         self.assertEqual(r_pair.status, 303)
                         self.assertEqual(r_pair.getheader("Location"), "http://127.0.0.1:8799/pair#code=AAAA-BBBB-CCCC")
 
-                    with mock.patch("fleet_hub.cockpit.create_t3_pair_link", return_value=(True, "ok", "http://127.0.0.1:3773/pair#token=FRESH123456")):
-                        conn.request("POST", "/api/t3-pair", body=body, headers={"Content-Type": "application/x-www-form-urlencoded"})
-                        r_t3 = conn.getresponse()
-                        r_t3.read()
-                        self.assertEqual(r_t3.status, 303)
-                        self.assertEqual(r_t3.getheader("Location"), "http://127.0.0.1:3773/pair#token=FRESH123456")
+                    with mock.patch("fleet_hub.cockpit.create_paseo_pair_link", return_value=(True, "ok", "http://127.0.0.1:6767/pair#token=FRESH123456")):
+                        conn.request("POST", "/api/paseo-pair", body=body, headers={"Content-Type": "application/x-www-form-urlencoded"})
+                        r_paseo = conn.getresponse()
+                        r_paseo.read()
+                        self.assertEqual(r_paseo.status, 303)
+                        self.assertEqual(r_paseo.getheader("Location"), "http://127.0.0.1:6767/pair#token=FRESH123456")
                     conn.close()
             finally:
                 c.shutdown()
@@ -827,7 +827,7 @@ class TestFleetHub(unittest.TestCase):
                 t.join(timeout=2)
 
     def test_optional_bot_and_cli_buttons_gated_cleanly(self) -> None:
-        sec = RuntimeSecrets(openmausbot_url="http://127.0.0.1:65531", t3code_url="http://127.0.0.1:3773")
+        sec = RuntimeSecrets(openmausbot_url="http://127.0.0.1:65531", paseo_url="http://127.0.0.1:6767")
         with mock.patch("fleet_hub.mausbot_bridge.resolve_tool_bin", return_value=None), mock.patch(
             "fleet_hub.mausbot_bridge._maus_app_exists", return_value=False
         ):
@@ -840,7 +840,7 @@ class TestFleetHub(unittest.TestCase):
             ok_reb, msg_reb, changes_reb = rebalance_openmausbot_models(sec, {})
             self.assertFalse(ok_reb)
             self.assertEqual(changes_reb, [])
-            self.assertIn("T3 Code", msg_reb)
+            self.assertIn("Paseo", msg_reb)
 
         routing = {
             "mode": "5h_harvest",
@@ -852,17 +852,17 @@ class TestFleetHub(unittest.TestCase):
             "recommended_triage_model": "antigravity/claude-sonnet-5-5",
             "wakeup_recommended": True,
         }
-        t3_live_card = {
-            "id": "t3code",
-            "name": "T3 Code",
+        paseo_live_card = {
+            "id": "paseo",
+            "name": "Paseo",
             "tone": "live",
             "status": "Running",
             "detail": "ok",
-            "action_url": "http://127.0.0.1:3773",
+            "action_url": "http://127.0.0.1:6767",
             "cli_installed": True,
         }
 
-        # 1) OpenMausBot not installed -> hide rebalance/maus actions, optimize solo T3 Code verdict strip
+        # 1) OpenMausBot not installed -> hide rebalance/maus actions, optimize solo Paseo verdict strip
         html_no_maus = render_cockpit_page(
             runtime=sec,
             csrf_token="csrf-1",
@@ -870,7 +870,7 @@ class TestFleetHub(unittest.TestCase):
             others=[],
             pools=[],
             advisor=[],
-            bridges=[t3_live_card, card],
+            bridges=[paseo_live_card, card],
             repos=[],
             routing=routing,
             capabilities={"wakeup_cli": True, "gcp_sync_cli": True},
@@ -881,7 +881,7 @@ class TestFleetHub(unittest.TestCase):
         self.assertNotIn("/api/sync-maus-team", html_no_maus)
         self.assertNotIn(f'href="{sec.openmausbot_url}"', html_no_maus)
         self.assertIn("copyModelId", html_no_maus)
-        self.assertIn("http://127.0.0.1:3773", html_no_maus)
+        self.assertIn("http://127.0.0.1:6767", html_no_maus)
         self.assertIn("/api/wakeup", html_no_maus)
 
         # 2) OpenMausBot desktop app running without CLI -> keep Open UI link, hide CLI buttons
@@ -902,7 +902,7 @@ class TestFleetHub(unittest.TestCase):
             others=[],
             pools=[],
             advisor=[],
-            bridges=[t3_live_card, maus_app_only],
+            bridges=[paseo_live_card, maus_app_only],
             repos=[],
             routing=routing,
             capabilities={"wakeup_cli": True, "gcp_sync_cli": True},
@@ -930,7 +930,7 @@ class TestFleetHub(unittest.TestCase):
             others=[],
             pools=[],
             advisor=[],
-            bridges=[t3_live_card, maus_zero_bots],
+            bridges=[paseo_live_card, maus_zero_bots],
             repos=[],
             routing=routing,
             capabilities={"wakeup_cli": True, "gcp_sync_cli": True},
@@ -962,7 +962,7 @@ class TestFleetHub(unittest.TestCase):
                 {"severity": "info", "pool": "GCP", "title": "Sync", "action": "Run", "command": "ultra sync-gcp-credits"},
             ],
             bridges=[
-                {"id": "t3code", "name": "T3 Code", "tone": "muted", "status": "Not Installed", "detail": "-", "action_url": "", "cli_installed": False},
+                {"id": "paseo", "name": "Paseo", "tone": "muted", "status": "Not Installed", "detail": "-", "action_url": "", "cli_installed": False},
                 card,
             ],
             repos=[],
@@ -972,8 +972,8 @@ class TestFleetHub(unittest.TestCase):
         self.assertNotIn("/api/wakeup", html_minimal)
         self.assertNotIn("/api/sync-gcp-credits", html_minimal)
         self.assertNotIn("/api/notify-test", html_minimal)
-        self.assertNotIn("/api/t3-pair", html_minimal)
-        self.assertNotIn('href="http://127.0.0.1:3773"', html_minimal)
+        self.assertNotIn("/api/paseo-pair", html_minimal)
+        self.assertNotIn('href="http://127.0.0.1:6767"', html_minimal)
 
     def test_github_star_prompt_and_confetti_flow(self) -> None:
         sec = RuntimeSecrets()
@@ -1005,9 +1005,9 @@ class TestFleetHub(unittest.TestCase):
             ok_fb, _msg_fb, data_fb = star_github_repo(sec)
             self.assertFalse(ok_fb)
             self.assertEqual(data_fb["via"], "browser")
-            self.assertEqual(data_fb["fallback_url"], "https://github.com/IMYin/google-ultra-maximizer")
+            self.assertEqual(data_fb["fallback_url"], "https://github.com/YOUR_ORG/google-pro-maximizer")
 
-        bad_check = check_github_starred(sec, repository="IMYin/../evil", force=True)
+        bad_check = check_github_starred(sec, repository="YOUR_ORG/../evil", force=True)
         self.assertFalse(bad_check["ok"])
         self.assertIsNone(bad_check["starred"])
 
@@ -1039,7 +1039,7 @@ class TestFleetHub(unittest.TestCase):
                 fake_snap = {"pools": [], "advisor": [], "bridges": [], "lens": None}
                 with mock.patch("fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap), mock.patch(
                     "fleet_hub.cockpit.check_github_starred",
-                    return_value={"ok": True, "repo": "IMYin/google-ultra-maximizer", "url": "https://github.com/IMYin/google-ultra-maximizer", "gh_available": True, "starred": False},
+                    return_value={"ok": True, "repo": "YOUR_ORG/google-pro-maximizer", "url": "https://github.com/YOUR_ORG/google-pro-maximizer", "gh_available": True, "starred": False},
                 ):
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}/?lang=zh", timeout=5) as resp_html:
                         page = resp_html.read().decode("utf-8")
@@ -1103,7 +1103,7 @@ class TestFleetHub(unittest.TestCase):
 
                 with mock.patch(
                     "fleet_hub.cockpit.star_github_repo",
-                    return_value=(True, "已点亮 Star", {"starred": True, "url": "https://github.com/IMYin/google-ultra-maximizer", "via": "gh_cli"}),
+                    return_value=(True, "已点亮 Star", {"starred": True, "url": "https://github.com/YOUR_ORG/google-pro-maximizer", "via": "gh_cli"}),
                 ):
                     req_ok = urllib.request.Request(
                         f"http://127.0.0.1:{port}/api/github-star",
@@ -1120,7 +1120,7 @@ class TestFleetHub(unittest.TestCase):
 
                 with mock.patch(
                     "fleet_hub.cockpit.star_github_repo",
-                    return_value=(False, "打开 GitHub", {"starred": False, "fallback_url": "https://github.com/IMYin/google-ultra-maximizer", "via": "browser"}),
+                    return_value=(False, "打开 GitHub", {"starred": False, "fallback_url": "https://github.com/YOUR_ORG/google-pro-maximizer", "via": "browser"}),
                 ):
                     req_fb = urllib.request.Request(
                         f"http://127.0.0.1:{port}/api/github-star",
@@ -1132,7 +1132,7 @@ class TestFleetHub(unittest.TestCase):
                         body_fb = json.loads(resp_fb.read().decode("utf-8"))
                         self.assertFalse(body_fb["ok"])
                         self.assertEqual(body_fb["via"], "browser")
-                        self.assertEqual(body_fb["fallback_url"], "https://github.com/IMYin/google-ultra-maximizer")
+                        self.assertEqual(body_fb["fallback_url"], "https://github.com/YOUR_ORG/google-pro-maximizer")
             finally:
                 c.shutdown()
                 t.join(timeout=2)

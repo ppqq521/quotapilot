@@ -43,7 +43,7 @@ def _discover_secrets_path() -> Path:
     config_root = Path.home() / ".config"
     # Prefer the Pro edition's own config, while remaining compatible with an
     # existing Fleet-Hub / Ultra Maximizer installation.
-    for name in ("pro-maximizer", "ultra-maximizer", "fleet-hub"):
+    for name in ("pro-maximizer", "fleet-hub"):
         candidate = config_root / name / "secrets.env"
         if candidate.exists():
             return candidate
@@ -167,7 +167,7 @@ class RuntimeSecrets:
     routing_triage_model: str = ""
     mausbot_model: str = ""
     auto_calibrate_quotas: bool = True
-    t3code_url: str = "http://127.0.0.1:3773"
+    paseo_url: str = "http://127.0.0.1:6767"
     openmausbot_url: str = "http://127.0.0.1:8799"
     vps_ssh_alias: str = ""
     flow_monthly_credits: float = 1000.0
@@ -286,7 +286,7 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         routing_triage_model=_get("FLEET_ROUTING_TRIAGE_MODEL"),
         mausbot_model=_get("FLEET_MAUSBOT_MODEL"),
         auto_calibrate_quotas=_bool("FLEET_AUTO_CALIBRATE", True),
-        t3code_url=_get("T3CODE_URL", "http://127.0.0.1:3773") or "http://127.0.0.1:3773",
+        paseo_url=(_get("PASEO_URL") or "http://127.0.0.1:6767"),
         openmausbot_url=_get("OPENMAUSBOT_URL", "http://127.0.0.1:8799") or "http://127.0.0.1:8799",
         vps_ssh_alias=_get("VPS_SSH_ALIAS"),
         flow_monthly_credits=_float("FLOW_MONTHLY_CREDITS", defaults["flow_monthly_credits"]),
