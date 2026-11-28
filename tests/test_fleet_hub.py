@@ -1035,7 +1035,7 @@ class TestFleetHub(unittest.TestCase):
             ok_fb, _msg_fb, data_fb = star_github_repo(sec)
             self.assertFalse(ok_fb)
             self.assertEqual(data_fb["via"], "browser")
-            self.assertEqual(data_fb["fallback_url"], "https://github.com/ppqq521/google-pro-maximizer")
+            self.assertEqual(data_fb["fallback_url"], "https://github.com/ppqq521/quotapilot")
 
         bad_check = check_github_starred(sec, repository="ppqq521/../evil", force=True)
         self.assertFalse(bad_check["ok"])
@@ -1069,7 +1069,7 @@ class TestFleetHub(unittest.TestCase):
                 fake_snap = {"pools": [], "advisor": [], "bridges": [], "lens": None}
                 with mock.patch("fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap), mock.patch(
                     "fleet_hub.cockpit.check_github_starred",
-                    return_value={"ok": True, "repo": "ppqq521/google-pro-maximizer", "url": "https://github.com/ppqq521/google-pro-maximizer", "gh_available": True, "starred": False},
+                    return_value={"ok": True, "repo": "ppqq521/quotapilot", "url": "https://github.com/ppqq521/quotapilot", "gh_available": True, "starred": False},
                 ):
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}/?lang=zh", timeout=5) as resp_html:
                         page = resp_html.read().decode("utf-8")
@@ -1133,7 +1133,7 @@ class TestFleetHub(unittest.TestCase):
 
                 with mock.patch(
                     "fleet_hub.cockpit.star_github_repo",
-                    return_value=(True, "已点亮 Star", {"starred": True, "url": "https://github.com/ppqq521/google-pro-maximizer", "via": "gh_cli"}),
+                    return_value=(True, "已点亮 Star", {"starred": True, "url": "https://github.com/ppqq521/quotapilot", "via": "gh_cli"}),
                 ):
                     req_ok = urllib.request.Request(
                         f"http://127.0.0.1:{port}/api/github-star",
@@ -1150,7 +1150,7 @@ class TestFleetHub(unittest.TestCase):
 
                 with mock.patch(
                     "fleet_hub.cockpit.star_github_repo",
-                    return_value=(False, "打开 GitHub", {"starred": False, "fallback_url": "https://github.com/ppqq521/google-pro-maximizer", "via": "browser"}),
+                    return_value=(False, "打开 GitHub", {"starred": False, "fallback_url": "https://github.com/ppqq521/quotapilot", "via": "browser"}),
                 ):
                     req_fb = urllib.request.Request(
                         f"http://127.0.0.1:{port}/api/github-star",
@@ -1162,7 +1162,7 @@ class TestFleetHub(unittest.TestCase):
                         body_fb = json.loads(resp_fb.read().decode("utf-8"))
                         self.assertFalse(body_fb["ok"])
                         self.assertEqual(body_fb["via"], "browser")
-                        self.assertEqual(body_fb["fallback_url"], "https://github.com/ppqq521/google-pro-maximizer")
+                        self.assertEqual(body_fb["fallback_url"], "https://github.com/ppqq521/quotapilot")
             finally:
                 c.shutdown()
                 t.join(timeout=2)

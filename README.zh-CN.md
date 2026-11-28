@@ -2,10 +2,10 @@
   <img src="docs/assets/hero-quotapilot.svg" alt="QuotaPilot" width="100%">
   <h3>面向 Google AI Pro / Ultra 的多 Agent 编排 · 配额/成本感知路由 · 实时额度驾驶舱</h3>
   <p>
-    <a href="https://github.com/ppqq521/google-pro-maximizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/google-pro-maximizer/actions/workflows/ci.yml/badge.svg"></a>
-    <a href="https://github.com/ppqq521/google-pro-maximizer/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/ppqq521/google-pro-maximizer?style=flat-square"></a>
+    <a href="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="https://github.com/ppqq521/quotapilot/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/ppqq521/quotapilot?style=flat-square"></a>
     <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white">
-    <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/ppqq521/google-pro-maximizer?style=flat-square"></a>
+    <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/ppqq521/quotapilot?style=flat-square"></a>
   </p>
   <p><b>简体中文</b> · <a href="README.md">English</a></p>
 </div>
@@ -38,8 +38,8 @@
 ## ⚡ 30 秒上手
 
 ```bash
-git clone https://github.com/ppqq521/google-pro-maximizer.git
-cd google-pro-maximizer && python3 -m pip install .
+git clone https://github.com/ppqq521/quotapilot.git
+cd quotapilot && python3 -m pip install .
 pro daemon      # 打开 http://127.0.0.1:7788
 ```
 
@@ -110,4 +110,4 @@ pro daemon      # 打开 http://127.0.0.1:7788
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=ppqq521/google-pro-maximizer&type=Date)](https://star-history.com/#ppqq521/google-pro-maximizer&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=ppqq521/quotapilot&type=Date)](https://star-history.com/#ppqq521/quotapilot&Date)

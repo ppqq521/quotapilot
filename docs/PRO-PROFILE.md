@@ -83,7 +83,7 @@ PAID_API_MONTHLY_USD=10
   ```bash
   uv tool install -e . --with playwright
   export PLAYWRIGHT_BROWSERS_PATH="$HOME/workspace/tools/playwright-browsers"
-  "$HOME/.local/share/uv/tools/google-pro-maximizer/bin/python" -m playwright install chromium
+  "$HOME/.local/share/uv/tools/quotapilot/bin/python" -m playwright install chromium
   ```
 
   macOS 会优先复用 gflow 默认 profile 和系统 Chrome；已有 Google 会话通常不需要再次登录。

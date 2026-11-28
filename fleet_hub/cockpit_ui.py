@@ -8,7 +8,7 @@ from typing import Any
 
 from .config import RuntimeSecrets, redact_path
 
-GITHUB_REPO_URL = "https://github.com/ppqq521/google-pro-maximizer"
+GITHUB_REPO_URL = "https://github.com/ppqq521/quotapilot"
 
 STRINGS: dict[str, dict[str, str]] = {
     "zh": {

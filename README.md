@@ -2,10 +2,10 @@
   <img src="docs/assets/hero-quotapilot.svg" alt="QuotaPilot" width="100%">
   <h3>Multi-agent orchestration · quota/cost-aware routing · live quota cockpit for Google AI Pro / Ultra</h3>
   <p>
-    <a href="https://github.com/ppqq521/google-pro-maximizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/google-pro-maximizer/actions/workflows/ci.yml/badge.svg"></a>
-    <a href="https://github.com/ppqq521/google-pro-maximizer/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/ppqq521/google-pro-maximizer?style=flat-square"></a>
+    <a href="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="https://github.com/ppqq521/quotapilot/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/ppqq521/quotapilot?style=flat-square"></a>
     <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white">
-    <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/ppqq521/google-pro-maximizer?style=flat-square"></a>
+    <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/ppqq521/quotapilot?style=flat-square"></a>
   </p>
   <p><a href="README.zh-CN.md">简体中文</a> · <b>English</b></p>
 </div>
@@ -38,8 +38,8 @@
 ## ⚡ Quick start
 
 ```bash
-git clone https://github.com/ppqq521/google-pro-maximizer.git
-cd google-pro-maximizer && python3 -m pip install .
+git clone https://github.com/ppqq521/quotapilot.git
+cd quotapilot && python3 -m pip install .
 pro daemon      # open http://127.0.0.1:7788
 ```
 
@@ -110,4 +110,4 @@ Inspired by and derived from **Google AI Ultra Maximizer** (<https://github.com/
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=ppqq521/google-pro-maximizer&type=Date)](https://star-history.com/#ppqq521/google-pro-maximizer&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=ppqq521/quotapilot&type=Date)](https://star-history.com/#ppqq521/quotapilot&Date)

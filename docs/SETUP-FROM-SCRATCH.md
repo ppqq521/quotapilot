@@ -15,8 +15,8 @@ This guide walks any new user from a fresh `git clone` to a fully running **Quot
 ## 2. Clone & Bootstrap
 
 ```bash
-git clone https://github.com/ppqq521/google-pro-maximizer.git
-cd google-pro-maximizer
+git clone https://github.com/ppqq521/quotapilot.git
+cd quotapilot
 ```
 
 ### Minimal Install (Core Cockpit + Burn Advisor + CLI)
