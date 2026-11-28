@@ -4,22 +4,24 @@
 - 分支：`release/quotapilot-v1.0-ga`
 - 包版本：`2.4.0`
 - 产品发布名：QuotaPilot v1.0 GA
-- 本地发布门禁：**NO-GO（仅剩沙箱部署环境）**
+- 本地发布门禁：**Linux/WSL GO**；macOS 仅因本机无 Docker 显示预期 NO-GO
 
 ## 1. 本地证据
 
 | 项 | 结果 | 证据 |
 |---|---|---|
-| 全量测试 | **145 项全绿** | `python -m unittest discover -s tests` |
+| 全量测试 | **147 项全绿** | `python -m unittest discover -s tests` |
 | 核心模块覆盖率 | 全部 ≥80% | executor 82% / verifier 85% / worktree 86% / cockpit 80% / agent_registry 90% |
 | 全项目覆盖率 | 72% | CI 门槛 70% |
 | 发布工件 | wheel + sdist 构建成功 | `docs/RELEASE-ARTIFACTS.md` |
 | wheel 干净安装 | 临时 venv 导入与 CLI 成功 | `docs/RELEASE-ARTIFACTS.md` |
 | 通知链路 | Apprise `json://` sink 实际收到 | `docs/RELEASE-SMOKE.md` |
 | `/metrics` | loopback 抓取成功，新指标存在 | `docs/RELEASE-SMOKE.md` |
-| 沙箱预检 | 正确 BLOCKED | 缺 image / Docker / non-local Paseo host |
+| 沙箱预检（macOS） | 正确 BLOCKED | 本机缺 Docker；预期 |
+| 沙箱预检（Linux/WSL） | **ok=true** | Docker 29.1.3 + `quotapilot-sandbox:1.0` + 官方 Paseo 容器 |
 | 本地 release gate（macOS 开发机） | NO-GO，唯一 blocking 为 sandbox_preflight | `pro release-gate --json` |
 | Linux release gate（WSL Ubuntu） | **GO**，全部 checks 通过 | `docs/RELEASE-LINUX-VERIFICATION.md` |
+| 容器化 Paseo Agent | **通过**：官方镜像 + Pi `1.7.0`，run `run-2611282118-8a94`，审批合并 `7dfe7369` | `docs/RELEASE-CONTAINER-E2E.md` |
 | Prometheus 实抓 | **UP**，`quotapilot` target + `quotapilot_kill_switch` 查询成功 | `docs/RELEASE-LINUX-VERIFICATION.md` |
 | kill switch 真实演练 | **通过**：真跑后 kill、阻断新派发、release 恢复 | `docs/RELEASE-KILL-DRILL.md` |
 | 回滚演练 | **通过**：配置 dry-run、SQLite backup、2.3.0 ↔ 2.4.0 wheel | `docs/RELEASE-ROLLBACK-DRILL.md` |
@@ -29,23 +31,25 @@
 | Workstream | 状态 |
 |---|---|
 | W1 范围/版本/状态同步 | ✅ 完成 |
-| WS-A 真跑闭环 | ✅ 代码完成；真实项目灰度待部署侧 |
-| WS-B 沙箱强制执行 | ✅ 策略、runner、双闸门完成；运行时证明待部署侧 |
-| WS-C 通知/可观测 | ✅ 本地通知与 metrics 实测；Prometheus 实抓待部署侧 |
+| WS-A 真跑闭环 | ✅ 代码完成；宿主 Paseo + Magpie 3 项目 E2E 完成 |
+| WS-B 沙箱强制执行 | ✅ 策略、runner、双闸门完成；官方容器实测 `sandbox=ok` |
+| WS-C 通知/可观测 | ✅ 通知实测；Prometheus 实抓 UP |
 | WS-D 成本台账/学习 | ✅ 预算预留、实耗回写完成；在线学习按 v1.1 |
 | WS-E 多机 | ✅ GA 仅发现/预览；跨机真跑 v1.1 |
-| WS-F 发布工程 | ✅ CI、coverage、wheel、runbook、release gate 完成；干净机器安装待部署侧 |
-| WS-G 灰度 | ⏳ 需真实 Docker/Paseo 环境与 3 个项目 |
+| WS-F 发布工程 | ✅ CI、coverage、wheel、runbook、release gate 完成；干净环境安装验证完成 |
+| WS-G 灰度 | ✅ 3 个真实项目 E2E + 1 个官方容器 E2E；7 天观察交给人类 |
 
-## 3. 本地无法完成的外部前置条件
+## 3. 仍需人类执行的发布动作
 
-以下条件在当前开发机不存在，无法由代码修改替代：
+技术门禁已经通过，剩余是发布节奏与人类决策：
 
-1. **Docker/容器运行时**：本机 `docker` 不存在。
-2. **容器化 Paseo daemon**：本机只有宿主 Paseo；不能用 `127.0.0.1:6767` 冒充。
-3. **Prometheus 服务**：当前只验证了 `/metrics` 文本，未启动 Prometheus server 抓取与告警。
-4. **第二台干净 macOS/Linux 机器**：未做跨机安装、升级、卸载与恢复演练。
-5. **3 个真实项目**：未做 `assisted` 灰度、真实验证、人工审批合并与 kill/rollback 演练。
+1. Alpha/RC 的 7 天观察记录（按 release plan 的日历要求）。
+2. 人类 Go/No-Go 决策。
+3. 合并 `release/quotapilot-v1.0-ga` 到 `main`、打 `v1.0.0` tag、推送与发布 Notes。
+
+本地已完成的替代证据：
+
+- Docker/WSL、官方 Paseo 容器、Prometheus 实抓、3 个宿主 Paseo 项目、1 个官方容器 E2E、kill/rollback、wheel 安装与版本回滚。
 
 ## 4. 人工执行入口
 
@@ -63,6 +67,6 @@
 
 ## 5. 当前结论
 
-**本地实现、测试、工件、文档和门禁已就绪；GA 签署被外部部署环境阻塞。**
+**QuotaPilot v1.0 GA 的技术门禁已 GO：147 项测试全绿、官方容器 Agent 创建通过、容器内 QuotaPilot E2E 完成、Prometheus UP、kill/rollback 通过、WSL release gate 全绿。**
 
-在 `pro sandbox --json` 返回 `ok=true`、Prometheus 实抓成功、干净安装和 3 个真实项目证据齐全之前，不应打 `v1.0.0` tag，也不应合并发布分支到 `main`。
+仍留给人类：7 天 Alpha/RC 观察、Go/No-Go、合并 main、打 tag、推送和发布。`release` 分支当前不合并、不 push。
