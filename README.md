@@ -10,7 +10,7 @@ QuotaPilot brings Google AI Pro and Ultra quota balances, reset times and model 
 
 *Compare the remaining quotas and reset times, then look at the recommended model. This recording shows an earlier build. Available readings depend on your connected tools and accounts.*
 
-## Which agents can take a task?
+## Work on a development task with Paseo
 
 QuotaPilot reads the available agents and models from **Paseo**. It weighs task fit, available quota and estimated cost when planning. You can also pin a step to a particular agent and model. Offline examples use a built-in catalog. Live dispatch uses the providers configured on your Paseo host.
 
@@ -20,9 +20,28 @@ QuotaPilot reads the available agents and models from **Paseo**. It weighs task 
 | Antigravity | Supplies models backed by subscription pools whose quota readings can inform routing. |
 | Pi + Magpie | Pi runs the task using a model served through the Magpie gateway. |
 
+For a CSV export feature, you could assign implementation to Codex, ask Claude Code to review the empty-report case, or pin a step to Pi using a model served by Magpie. Before dispatch, inspect each step’s model, dependencies and estimated cost.
+
+1. **Preview the handoff.** After saving a plan, run `python3 bin/fleet dispatch` to preview the work. Use `dispatch --status` to inspect execution requirements and recent runs.
+2. **Run and review.** Once Paseo and the execution settings are configured, explicitly pass `dispatch --run`. Agents edit separate Git worktrees. Paseo lets you inspect diffs and respond to tool approval prompts. After independent verification, you decide whether to merge the reviewed commit.
+3. **Pick up the session on another device.** On a configured host, run `python3 bin/fleet paseo-pair` to get the pairing link for mobile or desktop access. [Paseo pairing guide](docs/SETUP-FROM-SCRATCH.md)
+
 **A tested workflow: keep Codex quota available and run the task with Pi.** Across three temporary test projects, QuotaPilot dispatched implementation work through Paseo to Pi using Magpie’s `hy4-flash-free` model. Pi edited files in a separate worktree, an independent verifier ran the unit tests, and a human approved the verified commit for merge. None of those runs used Codex quota. [Read the end-to-end results](docs/RELEASE-MAGPIE-E2E.md)
 
-Optional integrations include **OpenMausBot** for persistent background bots and **gpt-researcher** for research with your own model provider. [Integration architecture](docs/ARCHITECTURE.md) · [Research backend](fleet_hub/deep_research/)
+## Run background checks with OpenMausBot (optional)
+
+Connect OpenMausBot when you want to keep an eye on a project inbox or run scheduled checks on your own Linux VPS. The bundled team template gives two bots a shared `ultra-command` room:
+
+| Role | Work to assign |
+| --- | --- |
+| **Ultra Chief** | Watch project inboxes and subscription quotas, summarize items that need attention, and coordinate background research on request. Reading cockpit data requires local authentication. |
+| **VPS Cloud Scout** | Handle browser research and scheduled checks. Pair a self-hosted Linux VPS to run ongoing jobs on that machine. |
+
+With OpenMausBot connected, run `python3 bin/fleet maus status` to check the service. When quotas change, run `python3 bin/fleet rebalance --dry-run` to preview model changes for idle bots. The preview lists the current and suggested models and skips busy bots. Omit `--dry-run` to apply the changes.
+
+If you already have a bot team, inspect the template before running `maus apply-team`. It invokes `--prune`, which removes members of the target team omitted from the template. [Two-bot team template](teams/ultra-solo-studio/team.template.yaml) · [Integration architecture](docs/ARCHITECTURE.md)
+
+For deep research with your own model provider, you can also enable the standalone [gpt-researcher backend](fleet_hub/deep_research/).
 
 ## Try the planner
 
