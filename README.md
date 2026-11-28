@@ -4,11 +4,25 @@
 
 You’re halfway through a code review when your usual model runs low on weekly quota. Do you switch models or wait for the reset?
 
-QuotaPilot brings Google AI Pro and Ultra quota balances, reset times and model recommendations into one local dashboard. Give it a development task and a budget to see which agent it recommends for implementation, tests and review before work begins.
+QuotaPilot brings Google AI Pro and Ultra quota balances, reset times and model recommendations into one local dashboard. Give it a development task and a budget to see which agent it recommends for implementation, tests and review before work begins. Through Paseo, one plan can draw on the Codex, Claude Code, Pi and Antigravity agents configured on your machine.
 
 ![Quota balances, reset times and model recommendations in the cockpit](docs/assets/cockpit-demo-en.gif)
 
 *Compare the remaining quotas and reset times, then look at the recommended model. This recording shows an earlier build. Available readings depend on your connected tools and accounts.*
+
+## Which agents can take a task?
+
+QuotaPilot reads the available agents and models from **Paseo**. It weighs task fit, available quota and estimated cost when planning. You can also pin a step to a particular agent and model. Offline examples use a built-in catalog. Live dispatch uses the providers configured on your Paseo host.
+
+| Integration | Role in a plan |
+| --- | --- |
+| Codex and Claude Code | Independent agent choices for implementation, tests or code review. |
+| Antigravity | Supplies models backed by subscription pools whose quota readings can inform routing. |
+| Pi + Magpie | Pi runs the task using a model served through the Magpie gateway. |
+
+**A tested workflow: keep Codex quota available and run the task with Pi.** Across three temporary test projects, QuotaPilot dispatched implementation work through Paseo to Pi using Magpie’s `hy4-flash-free` model. Pi edited files in a separate worktree, an independent verifier ran the unit tests, and a human approved the verified commit for merge. None of those runs used Codex quota. [Read the end-to-end results](docs/RELEASE-MAGPIE-E2E.md)
+
+Optional integrations include **OpenMausBot** for persistent background bots and **gpt-researcher** for research with your own model provider. [Integration architecture](docs/ARCHITECTURE.md) · [Research backend](fleet_hub/deep_research/)
 
 ## Try the planner
 
