@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero-quotapilot.svg" alt="QuotaPilot" width="100%">
+  <img src="docs/assets/hero-quotapilot.png" alt="QuotaPilot" width="100%">
   <h3>面向 Google AI Pro / Ultra 的多 Agent 编排 · 配额/成本感知路由 · 实时额度驾驶舱</h3>
   <p>
     <a href="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml/badge.svg"></a>

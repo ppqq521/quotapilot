@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero-quotapilot.svg" alt="QuotaPilot" width="100%">
+  <img src="docs/assets/hero-quotapilot.png" alt="QuotaPilot" width="100%">
   <h3>Multi-agent orchestration · quota/cost-aware routing · live quota cockpit for Google AI Pro / Ultra</h3>
   <p>
     <a href="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ppqq521/quotapilot/actions/workflows/ci.yml/badge.svg"></a>
