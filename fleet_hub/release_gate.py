@@ -46,7 +46,7 @@ def evaluate_release_gate(
 
     required_docs = [
         "README.md", "docs/RELEASE-PLAN.md", "docs/RELEASE-ARTIFACTS.md",
-        "docs/RELEASE-SMOKE.md", "docs/RELEASE-RUNBOOK.md", "CREDITS.md", "LICENSE",
+        "docs/RELEASE-SMOKE.md", "docs/RELEASE-RUNBOOK.md", "docs/RELEASE-LINUX-VERIFICATION.md", "CREDITS.md", "LICENSE",
     ]
     missing = [name for name in required_docs if not (repo_root / name).exists()]
     record("release_docs", not missing, "missing: " + ", ".join(missing) if missing else "all present")

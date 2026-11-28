@@ -1,0 +1,114 @@
+# Linux 部署验证记录（WSL Ubuntu 24.04）
+
+- 日期：2026-11-28
+- 目标机：`DESKTOP-S6BEMDV` / WSL2 `Ubuntu-24.04`
+- Linux 内核：`6.18.58.1-microsoft-standard-WSL2 x86_64`
+- QuotaPilot wheel：`quotapilot-2.4.0-py3-none-any.whl`
+
+## 1. Docker 引擎
+
+WSL 内安装并启动 Docker：
+
+```text
+docker version --format '{{.Server.Version}}'
+29.1.3
+```
+
+`docker run --rm hello-world` 成功。
+
+## 2. 沙箱镜像
+
+构建 `deploy/sandbox-image.Dockerfile`：
+
+```text
+Successfully built a8669b1a1d8b
+Successfully tagged quotapilot-sandbox:1.0
+```
+
+沙箱执行验证：
+
+```bash
+docker run --rm --network=none --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges --user=65534:65534 \
+  quotapilot-sandbox:1.0 python -V
+```
+
+输出：
+
+```text
+Python 3.11.18
+```
+
+## 3. 容器化 Paseo daemon
+
+构建 `deploy/paseo-daemon.Dockerfile`：
+
+```text
+Successfully tagged quotapilot-paseo:0.18.0
+```
+
+启动：
+
+```bash
+docker run -d --name quotapilot-paseo -p 6779:6767 \
+  -v qp-paseo-data:/data quotapilot-paseo:0.18.0
+```
+
+容器信息：
+
+```text
+0b08d4e8147eecfe84cd2ddd38c078703391656de63fc81d29a79ddd0757ae5e running=true image=quotapilot-paseo:0.18.0
+```
+
+`docker top quotapilot-paseo` 可见：
+
+```text
+Paseo Supervisor
+Paseo Daemon
+node /data/terminal-worker/.../terminal-worker.mjs
+```
+
+这证明 Paseo daemon 与 terminal worker 进程运行在容器内。
+
+## 4. QuotaPilot 沙箱预检
+
+在 WSL 安装 wheel 后运行：
+
+```bash
+export FLEET_SANDBOX_REQUIRED=1
+export FLEET_SANDBOX_IMAGE=quotapilot-sandbox:1.0
+export FLEET_SANDBOX_PASEO_HOST=127.0.0.1:6779
+pro sandbox --json
+```
+
+结果：`ok=true`，所有 checks 通过：
+
+- sandbox_image_configured
+- docker_binary
+- docker_daemon
+- sandbox_image_present
+- paseo_host_configured
+- paseo_host_non_local
+- paseo_binary
+- paseo_endpoint_reachable
+- paseo_endpoint_json
+
+## 5. 干净安装
+
+```text
+/home/allen/qp-venv/lib/python3.12/site-packages/fleet_hub/__init__.py
+2.4.0
+```
+
+`pro --help`、`fleet --help`、`ultra --help` 均可用。
+
+## 6. 当前限制与下一步
+
+容器化 Paseo daemon 已能启动并暴露 endpoint，但容器内的 provider CLI（claude/codex 等）尚未安装/认证，`paseo status` 显示 `available: false`。
+
+要完成 3 个真实项目 `assisted` 灰度，需要：
+
+1. 在 `quotapilot-paseo` 容器内安装并认证至少一个 provider（codex 或 claude）；
+2. 或在 `FLEET_SANDBOX_PASEO_HOST` 上提供已有 provider 的容器化 daemon；
+3. 配置 `FLEET_NOTIFY_URLS` 与 Prometheus；
+4. 按 `RELEASE-RUNBOOK.md` 执行 3 个项目、kill/rollback 演练，并留下 run_id / SHA / 成本 / 验证输出。

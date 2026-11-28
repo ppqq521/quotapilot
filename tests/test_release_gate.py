@@ -18,7 +18,7 @@ class TestReleaseGate(unittest.TestCase):
         for name in ("README.md", "CREDITS.md", "LICENSE"):
             (root / name).write_text("x", encoding="utf-8")
         (root / "docs").mkdir()
-        for name in ("RELEASE-PLAN.md", "RELEASE-ARTIFACTS.md", "RELEASE-SMOKE.md", "RELEASE-RUNBOOK.md"):
+        for name in ("RELEASE-PLAN.md", "RELEASE-ARTIFACTS.md", "RELEASE-SMOKE.md", "RELEASE-RUNBOOK.md", "RELEASE-LINUX-VERIFICATION.md"):
             (root / "docs" / name).write_text("x", encoding="utf-8")
         dist = root / "dist"
         dist.mkdir()
