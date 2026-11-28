@@ -230,3 +230,14 @@ cwd=/data
 - MCP `create_agent` 仍然 `RemoteDisconnected`
 
 结论：`create_agent` 阻塞与语音模型解压无关，稳定镜像也无法解决。
+
+## 16. MCP create_agent 空 prompt 对照
+
+使用空白 `initialPrompt` 时，Paseo MCP 返回工具校验错误：
+
+```text
+initialPrompt: initialPrompt is required
+```
+
+使用非空 prompt 时，连接被远端关闭。  
+这说明 workspace 创建与 MCP 调用链本身可用，崩溃发生在 agent 创建后的初始 prompt 执行路径，指向 Paseo Pi provider 的 RPC/prompt 启动实现。
